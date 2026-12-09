@@ -1,87 +1,203 @@
 fillAnalyst();
+
 let editingId = null;
+
 const editor = document.getElementById('websiteEditor');
 const form = document.getElementById('websiteForm');
 const nameInput = document.getElementById('websiteName');
 const urlInput = document.getElementById('websiteUrl');
 
+// Open Add or Edit form
 function openEditor(website) {
-  editingId = website ? website.id : null;
-  document.getElementById('editorTitle').textContent = website ? 'Edit website' : 'Add website';
-  nameInput.value = website ? website.name : '';
-  urlInput.value = website ? website.url : '';
-  showMessage('websiteError', '');
-  editor.hidden = false;
-  nameInput.focus();
+
+    editingId = website ? website.website_id : null;
+
+    document.getElementById('editorTitle').textContent =
+        website ? 'Edit website' : 'Add website';
+
+    nameInput.value = website ? website.website_name : '';
+    urlInput.value = website ? website.website_url : '';
+
+    showMessage('websiteError', '');
+
+    editor.hidden = false;
+    nameInput.focus();
 }
+
+// Close form
 function closeEditor() {
-  editor.hidden = true;
-  editingId = null;
-  form.reset();
+
+    editor.hidden = true;
+    editingId = null;
+    form.reset();
 }
-function renderWebsites() {
-  const websites = getWebsites();
-  const body = document.getElementById('websiteRows');
-  body.replaceChildren();
-  document.getElementById('websiteCount').textContent = websites.length + ' registered';
-  if (!websites.length) body.innerHTML = '<tr><td colspan="4">No websites registered.</td></tr>';
-  websites.forEach(website => {
-    const row = body.insertRow();
-    row.insertCell().textContent = website.name;
-    row.insertCell().textContent = website.url;
-    row.insertCell().textContent = 'Awaiting connection';
-    const actions = row.insertCell();
-    actions.className = 'table-actions';
-    const edit = document.createElement('button');
-    edit.className = 'btn btn-ghost btn-sm';
-    edit.textContent = 'Edit';
-    edit.onclick = () => openEditor(website);
-    const remove = document.createElement('button');
-    remove.className = 'btn btn-danger btn-sm';
-    remove.textContent = 'Remove';
-    remove.onclick = () => removeWebsite(website);
-    actions.append(edit, remove);
-  });
+
+// READ
+async function renderWebsites() {
+
+    const body = document.getElementById('websiteRows');
+
+    try {
+
+        const response = await fetch('api/websites', {
+            cache: 'no-store'
+        });
+
+        if (!response.ok) {
+            throw new Error('Unable to retrieve websites.');
+        }
+
+        const websites = await response.json();
+
+        body.replaceChildren();
+
+        document.getElementById('websiteCount').textContent =
+            websites.length + ' registered';
+
+        if (websites.length === 0) {
+
+            body.innerHTML =
+                '<tr><td colspan="4">No websites registered.</td></tr>';
+
+            return;
+        }
+
+        websites.forEach(website => {
+
+            const row = body.insertRow();
+
+            row.insertCell().textContent = website.website_name;
+            row.insertCell().textContent = website.website_url;
+            row.insertCell().textContent = 'Awaiting connection';
+
+            const actions = row.insertCell();
+
+            const editButton = document.createElement('button');
+            editButton.type = 'button';
+            editButton.textContent = 'Edit';
+            editButton.onclick = () => openEditor(website);
+
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.textContent = 'Remove';
+            removeButton.onclick = () => removeWebsite(website);
+
+            actions.append(editButton, ' ', removeButton);
+        });
+
+    } catch (error) {
+
+        showMessage('websiteMessage', error.message, true);
+    }
 }
-function removeWebsite(website) {
-  if (getBlocks().some(block => block.websiteId === website.id)) {
-    showMessage('websiteMessage', 'Remove the website’s blocklist entries first.', true);
-    return;
-  }
-  if (!confirm('Remove ' + website.name + '? Incident history will be retained.')) return;
-  saveWebsites(getWebsites().filter(item => item.id !== website.id));
-  closeEditor();
-  renderWebsites();
-  showMessage('websiteMessage', 'Website removed.');
-}
-form.addEventListener('submit', event => {
-  event.preventDefault();
-  const name = nameInput.value.trim();
-  let url;
-  try { url = new URL(urlInput.value.trim()); } catch (error) {
-    showMessage('websiteError', 'Enter a valid website URL.', true); return;
-  }
-  if (!name || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-    showMessage('websiteError', 'Enter a name and a valid HTTP or HTTPS URL without credentials.', true); return;
-  }
-  const websites = getWebsites();
-  if (websites.some(item => item.url.replace(/\/$/, '') === url.href.replace(/\/$/, '') && item.id !== editingId)) {
-    showMessage('websiteError', 'This website is already registered.', true); return;
-  }
-  const updating = editingId !== null;
-  if (updating) {
-    const website = websites.find(item => item.id === editingId);
-    if (!website) return;
-    website.name = name;
-    website.url = url.href;
-  } else {
-    websites.push({ id: newRecordId(), name: name, url: url.href });
-  }
-  saveWebsites(websites);
-  closeEditor();
-  renderWebsites();
-  showMessage('websiteMessage', updating ? 'Website updated.' : 'Website registered.');
+
+// CREATE and UPDATE
+form.addEventListener('submit', async event => {
+
+    event.preventDefault();
+
+    const name = nameInput.value.trim();
+    const url = urlInput.value.trim();
+
+    if (!name || !url || name.length > 100 || url.length > 255) {
+        showMessage('websiteError', 'Enter valid website details.', true);
+        return;
+    }
+
+    try {
+
+        const websiteUrl = new URL(url);
+
+        if (!['http:', 'https:'].includes(websiteUrl.protocol) ||
+            websiteUrl.username || websiteUrl.password) {
+
+            throw new Error('Invalid URL');
+        }
+
+    } catch (error) {
+
+        showMessage('websiteError', 'Enter a valid website URL.', true);
+        return;
+    }
+
+    const updating = editingId !== null;
+
+    const data = new URLSearchParams({
+        name: name,
+        url: url
+    });
+
+    try {
+
+        let response;
+
+        if (updating) {
+
+            data.set('id', editingId);
+
+            response = await fetch('api/websites?' + data, {
+                method: 'PUT'
+            });
+
+        } else {
+
+            response = await fetch('api/websites', {
+                method: 'POST',
+                body: data
+            });
+        }
+
+        if (!response.ok) {
+            throw new Error(await response.text());
+        }
+
+        closeEditor();
+        await renderWebsites();
+
+        showMessage(
+            'websiteMessage',
+            updating ? 'Website updated.' : 'Website registered.'
+        );
+
+    } catch (error) {
+
+        showMessage('websiteError', error.message, true);
+    }
 });
-document.getElementById('addWebsite').onclick = () => openEditor(null);
-document.getElementById('cancelWebsite').onclick = closeEditor;
+
+// DELETE
+async function removeWebsite(website) {
+
+    if (!confirm('Remove ' + website.website_name + '?')) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            'api/websites?id=' + website.website_id,
+            { method: 'DELETE' }
+        );
+
+        if (!response.ok) {
+            throw new Error(await response.text());
+        }
+
+        closeEditor();
+        await renderWebsites();
+
+        showMessage('websiteMessage', 'Website removed.');
+
+    } catch (error) {
+
+        showMessage('websiteMessage', error.message, true);
+    }
+}
+
+document.getElementById('addWebsite').onclick =
+    () => openEditor(null);
+
+document.getElementById('cancelWebsite').onclick =
+    closeEditor;
+
 renderWebsites();
