@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="js/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Settings · ThreatPulse</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .settings-layout { grid-template-columns: 1fr 1fr; align-items: start; }
+  @media (max-width: 900px) { .settings-layout { grid-template-columns: 1fr; } }
+  .saved-note { font-size: 0.8125rem; color: var(--safe); margin-top: 8px; display: none; }
+  .error-note { font-size: 0.8125rem; color: var(--critical); margin-top: 8px; display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <div class="brand-name">ThreatPulse</div>
+        <div class="brand-sub">Security Console</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+      <a href="connected-websites.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Connected Websites</a>
+      <a href="live-logs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Live Logs</a>
+      <a href="upload.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Upload &amp; Analyze</a>
+      <a href="incident-history.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Incident History</a>
+      <a href="blocked-ips.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>Blocked IPs</a>
+      <a href="report.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M9 12h6M9 16h6M9 8h2"/></svg>Reports</a>
+      <a href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>Profile</a>
+      <a href="settings.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 000-3l-1-.6a7.6 7.6 0 00-.7-1.7l.3-1.1a1.7 1.7 0 00-2.1-2.1l-1.1.3a7.6 7.6 0 00-1.7-.7l-.6-1a1.7 1.7 0 00-3 0l-.6 1a7.6 7.6 0 00-1.7.7l-1.1-.3a1.7 1.7 0 00-2.1 2.1l.3 1.1a7.6 7.6 0 00-.7 1.7l-1 .6a1.7 1.7 0 000 3l1 .6a7.6 7.6 0 00.7 1.7l-.3 1.1a1.7 1.7 0 002.1 2.1l1.1-.3a7.6 7.6 0 001.7.7l.6 1a1.7 1.7 0 003 0l.6-1a7.6 7.6 0 001.7-.7l1.1.3a1.7 1.7 0 002.1-2.1l-.3-1.1a7.6 7.6 0 00.7-1.7z"/></svg>Settings</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="analyst">
+        <div class="avatar" id="avatarInitial">A</div>
+        <div>
+          <div class="analyst-name" id="analystNameLabel">Analyst</div>
+          <div class="analyst-role">Analyst</div>
+        </div>
+      </div>
+      <a class="logout-link" href="login.html">Sign out</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 class="page-title">Settings</h1>
+        <div class="page-sub">Manage account security, detection policies and alert preferences.</div>
+      </div>
+    </div>
+
+    <section class="panel section-space">
+      <h2 class="panel-title">Detection and response settings</h2>
+      <p class="small-note">Set the thresholds used for suspicious login activity and temporary IP restrictions.</p>
+      <form id="policyForm">
+        <div class="form-grid">
+          <div class="field"><label for="maxAttempts">Maximum failed login attempts</label><input class="input" id="maxAttempts" type="number" min="1" max="1000" step="1" required></div>
+          <div class="field"><label for="detectionWindow">Detection window (seconds)</label><input class="input" id="detectionWindow" type="number" min="1" max="3600" step="1" required></div>
+          <div class="field"><label for="blockMinutes">IP block duration (minutes)</label><input class="input" id="blockMinutes" type="number" min="1" max="1440" step="1" required></div>
+        </div>
+        <label class="checkbox-label"><input id="automaticBlock" type="checkbox"> Enable automatic IP blocking (policy preference only)</label>
+        <button class="btn btn-primary" type="submit">Save policy</button>
+        <p class="form-message" id="policyMessage" role="status"></p>
+      </form>
+    </section>
+    <div class="grid settings-layout">
+      <div style="display:flex; flex-direction:column; gap:16px;">
+
+        <div class="panel">
+          <div class="panel-title">Change password</div>
+          <form id="passwordForm">
+            <div class="field">
+              <label for="currentPassword">Current password</label>
+              <input class="input" type="password" id="currentPassword" placeholder="••••••••" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="newPassword">New password</label>
+              <input class="input" type="password" id="newPassword" placeholder="At least 8 characters" autocomplete="new-password">
+            </div>
+            <div class="field">
+              <label for="confirmPassword">Confirm new password</label>
+              <input class="input" type="password" id="confirmPassword" placeholder="Re-enter new password" autocomplete="new-password">
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit">Update password</button>
+            <div class="error-note" id="passwordError">Passwords don't match, or the new password is too short.</div>
+            <div class="error-note" id="passwordSaved">Password could not be changed. Please try again later.</div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Appearance</div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-row-label">Dark mode</div>
+              <div class="toggle-row-sub" id="themeStateLabel">Ivory &amp; Navy (light)</div>
+            </div>
+            <button class="switch" id="themeSwitch" type="button" role="switch"
+                    aria-label="Dark mode" aria-checked="false">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Notification preferences</div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row-label">Email me on critical incidents</div>
+            <div class="toggle-row-sub">Email notification preference</div>
+          </div>
+          <div class="switch" id="toggleCriticalEmail"><div class="switch-knob"></div></div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row-label">Weekly summary email</div>
+            <div class="toggle-row-sub">Email notification preference</div>
+          </div>
+          <div class="switch" id="toggleWeeklySummary"><div class="switch-knob"></div></div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-row-label">Browser alerts</div>
+            <div class="toggle-row-sub">Browser notification preference</div>
+          </div>
+          <div class="switch" id="toggleBrowserAlerts"><div class="switch-knob"></div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/common.js"></script>
+<script>
+  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
+  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
+  document.getElementById('analystNameLabel').textContent = displayName;
+  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
+
+  const policy = getPolicy();
+  document.getElementById('maxAttempts').value = policy.attempts;
+  document.getElementById('detectionWindow').value = policy.windowSeconds;
+  document.getElementById('blockMinutes').value = policy.blockMinutes;
+  document.getElementById('automaticBlock').checked = policy.automatic;
+  document.getElementById('policyForm').addEventListener('submit', event => {
+    event.preventDefault();
+    savePolicy({ attempts: Number(document.getElementById('maxAttempts').value),
+      windowSeconds: Number(document.getElementById('detectionWindow').value),
+      blockMinutes: Number(document.getElementById('blockMinutes').value),
+      automatic: document.getElementById('automaticBlock').checked });
+    showMessage('policyMessage', 'Policy saved.');
+  });
+
+  // --- Change password (front-end only — no backend in this demo) -------
+  // TODO(API): POST /api/auth/change-password { currentPassword, newPassword }
+  document.getElementById('passwordForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const errorNote = document.getElementById('passwordError');
+    const savedNote = document.getElementById('passwordSaved');
+    errorNote.style.display = 'none';
+    savedNote.style.display = 'none';
+
+    const current = document.getElementById('currentPassword').value;
+    const next = document.getElementById('newPassword').value;
+    const confirm = document.getElementById('confirmPassword').value;
+
+    if (!current || next.length < 8 || next !== confirm) {
+      errorNote.style.display = 'block';
+      return;
+    }
+    document.getElementById('passwordForm').reset();
+    savedNote.style.display = 'block';
+    setTimeout(() => savedNote.style.display = 'none', 2500);
+  });
+
+  const themeSwitch = document.getElementById('themeSwitch');
+  const themeStateLabel = document.getElementById('themeStateLabel');
+
+  function updateThemeSwitch() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeSwitch.classList.toggle('on', dark);
+    themeSwitch.setAttribute('aria-checked', String(dark));
+    themeStateLabel.textContent = dark ? 'Midnight Blue (dark)' : 'Ivory & Navy (light)';
+  }
+
+  themeSwitch.addEventListener('click', () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    setTheme(dark ? 'light' : 'dark');
+    updateThemeSwitch();
+  });
+  updateThemeSwitch();
+
+  // --- Notification preferences ------------------------------------------
+  const notifSwitches = {
+    criticalEmail: document.getElementById('toggleCriticalEmail'),
+    weeklySummary: document.getElementById('toggleWeeklySummary'),
+    browserAlerts: document.getElementById('toggleBrowserAlerts'),
+  };
+  function paintNotifSwitches() {
+    const prefs = getNotificationPrefs();
+    Object.keys(notifSwitches).forEach(key => notifSwitches[key].classList.toggle('on', !!prefs[key]));
+  }
+  Object.keys(notifSwitches).forEach(key => {
+    notifSwitches[key].addEventListener('click', () => {
+      const prefs = getNotificationPrefs();
+      prefs[key] = !prefs[key];
+      // TODO(API): PATCH /api/analysts/{id}/notifications
+      saveNotificationPrefs(prefs);
+      paintNotifSwitches();
+    });
+  });
+  paintNotifSwitches();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="js/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blocked IPs · ThreatPulse</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <div class="brand-name">ThreatPulse</div>
+        <div class="brand-sub">Security Console</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+      <a href="connected-websites.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Connected Websites</a>
+      <a href="live-logs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Live Logs</a>
+      <a href="upload.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Upload &amp; Analyze</a>
+      <a href="incident-history.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Incident History</a>
+      <a href="blocked-ips.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>Blocked IPs</a>
+      <a href="report.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M9 12h6M9 16h6M9 8h2"/></svg>Reports</a>
+      <a href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>Profile</a>
+      <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 000-3l-1-.6a7.6 7.6 0 00-.7-1.7l.3-1.1a1.7 1.7 0 00-2.1-2.1l-1.1.3a7.6 7.6 0 00-1.7-.7l-.6-1a1.7 1.7 0 00-3 0l-.6 1a7.6 7.6 0 00-1.7.7l-1.1-.3a1.7 1.7 0 00-2.1 2.1l.3 1.1a7.6 7.6 0 00-.7 1.7l-1 .6a1.7 1.7 0 000 3l1 .6a7.6 7.6 0 00.7 1.7l-.3 1.1a1.7 1.7 0 002.1 2.1l1.1-.3a7.6 7.6 0 001.7.7l.6 1a1.7 1.7 0 003 0l.6-1a7.6 7.6 0 001.7-.7l1.1.3a1.7 1.7 0 002.1-2.1l-.3-1.1a7.6 7.6 0 00.7-1.7z"/></svg>Settings</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="analyst">
+        <div class="avatar" id="avatarInitial">A</div>
+        <div>
+          <div class="analyst-name" id="analystNameLabel">Analyst</div>
+          <div class="analyst-role">Analyst</div>
+        </div>
+      </div>
+      <a class="logout-link" href="login.html" id="logoutLink">Sign out</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar"><div><h1 class="page-title">Blocked IPs</h1><div class="page-sub">Manage IP restriction requests for registered websites.</div></div><button class="btn btn-primary" id="addBlock">Add block</button></div>
+    <section class="panel section-space" id="blockEditor" hidden>
+      <h2 class="panel-title" id="blockTitle">Add block</h2>
+      <form id="blockForm">
+        <div class="form-grid">
+          <div class="field"><label for="blockWebsite">Website</label><select class="input" id="blockWebsite" required></select></div>
+          <div class="field"><label for="blockIp">Source IPv4 address</label><input class="input" id="blockIp" required maxlength="15" placeholder="192.0.2.45"></div>
+          <div class="field"><label for="blockReason">Reason</label><input class="input" id="blockReason" required maxlength="150" placeholder="Repeated failed logins"></div>
+          <div class="field"><label for="blockDuration">Duration from now (minutes)</label><input class="input" id="blockDuration" type="number" min="1" max="1440" step="1" required></div>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save block entry</button><button class="btn btn-ghost" type="button" id="cancelBlock">Cancel</button></div>
+        <p class="form-message" id="blockError" role="alert"></p>
+      </form>
+    </section>
+    <section class="panel"><h2 class="panel-title">Blocklist entries</h2><div class="table-wrap"><table class="data"><thead><tr><th>Website</th><th>Source IP</th><th>Reason</th><th>Expires at</th><th>Status</th><th>Actions</th></tr></thead><tbody id="blockRows"></tbody></table></div><p class="form-message" id="blockMessage" role="status"></p></section>
+  </main>
+</div>
+<script src="js/common.js"></script>
+<script src="js/blocks.js"></script>
+</body>
+</html>

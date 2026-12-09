@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<script src="js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Upload &amp; Analyze · ThreatPulse</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .dropzone {
@@ -18,8 +17,8 @@
   }
   .dropzone.drag { border-color: var(--accent); background: var(--accent-bg); }
   .dropzone svg { width: 34px; height: 34px; color: var(--text-faint); margin-bottom: 12px; }
-  .dropzone-title { font-size: 14px; margin-bottom: 4px; }
-  .dropzone-sub { font-size: 12.5px; color: var(--text-faint); }
+  .dropzone-title { font-size: 1rem; margin-bottom: 4px; }
+  .dropzone-sub { font-size: 0.875rem; color: var(--text-faint); }
   #fileInput { display: none; }
 
   .file-row {
@@ -33,17 +32,17 @@
   }
   .file-row.show { display: flex; }
   .file-icon { width: 30px; height: 30px; border-radius: 6px; background: var(--accent-bg); color: var(--accent); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-  .file-meta-name { font-size: 13px; }
-  .file-meta-size { font-size: 11.5px; color: var(--text-faint); }
-  .file-remove { margin-left: auto; color: var(--text-faint); cursor: pointer; font-size: 12px; }
+  .file-meta-name { font-size: 0.9375rem; }
+  .file-meta-size { font-size: 0.8125rem; color: var(--text-faint); }
+  .file-remove { margin-left: auto; color: var(--text-faint); cursor: pointer; font-size: 0.875rem; }
 
   .progress-wrap { display: none; margin-top: 18px; }
   .progress-wrap.show { display: block; }
-  .progress-label { display:flex; justify-content:space-between; font-size:12px; color:var(--text-dim); margin-bottom:8px; }
+  .progress-label { display:flex; justify-content:space-between; font-size:0.875rem; color:var(--text-dim); margin-bottom:8px; }
   .progress-track { height: 6px; background: var(--panel-raised); border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
   .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.25s ease; }
   .progress-steps { display:flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
-  .progress-step { font-size: 11.5px; color: var(--text-faint); display:flex; align-items:center; gap:6px; }
+  .progress-step { font-size: 0.8125rem; color: var(--text-faint); display:flex; align-items:center; gap:6px; }
   .progress-step.done { color: var(--safe); }
   .progress-step.active { color: var(--accent); }
   .step-dot { width:6px; height:6px; border-radius:50%; background: currentColor; }
@@ -52,8 +51,8 @@
   .results-summary.show { display: block; }
   .summary-row { display:flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
   .summary-chip { background: var(--panel-raised); border:1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 16px; min-width: 120px; }
-  .summary-chip .n { font-family: var(--font-display); font-size: 20px; }
-  .summary-chip .l { font-size: 11.5px; color: var(--text-faint); margin-top: 2px; }
+  .summary-chip .n { font-family: var(--font-display); font-size: 1.375rem; }
+  .summary-chip .l { font-size: 0.8125rem; color: var(--text-faint); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -63,24 +62,28 @@
       <div class="brand-mark"></div>
       <div>
         <div class="brand-name">ThreatPulse</div>
-        <div class="brand-sub">SOC Console</div>
+        <div class="brand-sub">Security Console</div>
       </div>
     </div>
     <nav class="nav">
       <a href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+      <a href="connected-websites.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Connected Websites</a>
+      <a href="live-logs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Live Logs</a>
       <a href="upload.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Upload &amp; Analyze</a>
       <a href="incident-history.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Incident History</a>
+      <a href="blocked-ips.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>Blocked IPs</a>
       <a href="report.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M9 12h6M9 16h6M9 8h2"/></svg>Reports</a>
+      <a href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>Profile</a>
+      <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 000-3l-1-.6a7.6 7.6 0 00-.7-1.7l.3-1.1a1.7 1.7 0 00-2.1-2.1l-1.1.3a7.6 7.6 0 00-1.7-.7l-.6-1a1.7 1.7 0 00-3 0l-.6 1a7.6 7.6 0 00-1.7.7l-1.1-.3a1.7 1.7 0 00-2.1 2.1l.3 1.1a7.6 7.6 0 00-.7 1.7l-1 .6a1.7 1.7 0 000 3l1 .6a7.6 7.6 0 00.7 1.7l-.3 1.1a1.7 1.7 0 002.1 2.1l1.1-.3a7.6 7.6 0 001.7.7l.6 1a1.7 1.7 0 003 0l.6-1a7.6 7.6 0 001.7-.7l1.1.3a1.7 1.7 0 002.1-2.1l-.3-1.1a7.6 7.6 0 00.7-1.7z"/></svg>Settings</a>
     </nav>
     <div class="sidebar-foot">
       <div class="analyst">
         <div class="avatar" id="avatarInitial">A</div>
         <div>
           <div class="analyst-name" id="analystNameLabel">Analyst</div>
-          <div class="analyst-role">Tier 2 · SOC</div>
+          <div class="analyst-role">Analyst</div>
         </div>
       </div>
-      
       <a class="logout-link" href="login.html">Sign out</a>
     </div>
   </aside>
@@ -89,7 +92,7 @@
     <div class="topbar">
       <div>
         <h1 class="page-title">Upload &amp; Analyze</h1>
-        <div class="page-sub">Submit a log CSV for rule-based and behavioral (Isolation Forest) analysis.</div>
+        <div class="page-sub">Upload a CSV file to review security events.</div>
       </div>
     </div>
 
@@ -126,12 +129,12 @@
 
       <div style="margin-top:18px; display:flex; gap:10px;">
         <button class="btn btn-primary" id="analyzeBtn" disabled>Analyze log file</button>
-        <button class="btn btn-ghost" id="sampleBtn">Use synthetic sample instead</button>
+        <button class="btn btn-ghost" id="sampleBtn">View sample results</button>
       </div>
     </div>
 
     <div class="panel results-summary" id="resultsPanel">
-      <div class="panel-title">Analysis results</div>
+      <div class="panel-title">Sample results</div>
       <div class="summary-row" id="summaryRow"></div>
       <div class="table-wrap">
         <table class="data" id="resultsTable">
@@ -148,9 +151,10 @@
 
 <script src="js/common.js"></script>
 <script>
-  const analystId = sessionStorage.getItem('vantage_analyst') || 'j.alvarez';
-  document.getElementById('analystNameLabel').textContent = analystId;
-  document.getElementById('avatarInitial').textContent = analystId.charAt(0).toUpperCase();
+  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
+  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
+  document.getElementById('analystNameLabel').textContent = displayName;
+  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
 
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('fileInput');
@@ -187,7 +191,7 @@
   });
 
   document.getElementById('sampleBtn').addEventListener('click', () => {
-    setFile(new File([''], 'synthetic_log_sample_2026-09-22.csv'));
+    showResults();
   });
 
   // TODO(API): POST /api/logs/analyze (multipart form, field name "file")
@@ -199,43 +203,14 @@
   analyzeBtn.addEventListener('click', runAnalysis);
 
   function runAnalysis() {
-    analyzeBtn.disabled = true;
-    document.getElementById('progressWrap').classList.add('show');
+    if (!selectedFile) return;
     document.getElementById('resultsPanel').classList.remove('show');
-
-    const steps = ['step1', 'step2', 'step3', 'step4'];
-    const fill = document.getElementById('progressFill');
-    const pct = document.getElementById('progressPct');
-    const label = document.getElementById('progressLabel');
-    const labels = ['Parsing CSV rows…', 'Running rule-based signatures…', 'Scoring sessions with Isolation Forest…', 'Writing incidents to database…'];
-
-    let i = 0;
-    steps.forEach(s => document.getElementById(s).classList.remove('active', 'done'));
-
-    function nextStep() {
-      if (i > 0) document.getElementById(steps[i - 1]).classList.replace('active', 'done');
-      if (i >= steps.length) {
-        fill.style.width = '100%';
-        pct.textContent = '100%';
-        label.textContent = 'Analysis complete';
-        showResults();
-        analyzeBtn.disabled = false;
-        return;
-      }
-      document.getElementById(steps[i]).classList.add('active');
-      label.textContent = labels[i];
-      const target = Math.round(((i + 1) / steps.length) * 100);
-      fill.style.width = target + '%';
-      pct.textContent = target + '%';
-      i++;
-      setTimeout(nextStep, 550);
-    }
-    nextStep();
+    alert('Analysis is currently unavailable. Please try again later.');
   }
 
   function showResults() {
-    // Mock: pull a fresh slice of generated incidents to represent "this run"
-    const batch = generateIncidents(9, Math.floor(Math.random() * 10000));
+    // Display existing sample incidents; this does not analyze the file.
+    const batch = getIncidents().slice(0, 9);
     const counts = { critical: 0, high: 0, medium: 0, low: 0 };
     batch.forEach(b => counts[b.severity]++);
 
@@ -253,19 +228,15 @@
     batch.forEach(inc => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${inc.id}</td>
-        <td>${typeLabel(inc.type)}<div style="font-size:11px;color:var(--text-faint)">${THREAT_TYPES[inc.type].method}</div></td>
+        <td>${escapeHtml(inc.id)}</td>
+        <td>${typeLabel(inc.type)}<div style="font-size:0.8125rem;color:var(--text-faint)">${THREAT_TYPES[inc.type].method}</div></td>
         <td>${severityBadge(inc.severity)}</td>
-        <td class="mono">${inc.ip}</td>
-        <td style="max-width:320px;">${inc.detail}</td>
+        <td class="mono">${escapeHtml(inc.ip)}</td>
+        <td style="max-width:320px;">${escapeHtml(inc.detail)}</td>
       `;
-      tr.addEventListener('click', () => location.href = `incident-details.html?id=${inc.id}`);
+      tr.addEventListener('click', () => location.href = `incident-details.html?id=${encodeURIComponent(inc.id)}`);
       body.appendChild(tr);
     });
-
-    // merge into the shared incident store so History/Details can find them
-    window.__VANTAGE_INCIDENTS__ = batch.concat(getIncidents());
-    saveIncidents();
 
     document.getElementById('resultsPanel').classList.add('show');
   }

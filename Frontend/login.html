@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<script src="js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sign in · ThreatPulse</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <style>
   body.login-body {
@@ -24,12 +23,12 @@
     padding: 34px 30px 28px;
   }
   .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
-  .login-title { font-size: 15px; margin-bottom: 4px; }
-  .login-sub { font-size: 12.5px; color: var(--text-dim); margin-bottom: 22px; }
-  .login-foot { margin-top: 18px; font-size: 12px; color: var(--text-faint); text-align: center; }
+  .login-title { font-size: 1.0625rem; margin-bottom: 4px; }
+  .login-sub { font-size: 0.875rem; color: var(--text-dim); margin-bottom: 22px; }
+  .login-foot { margin-top: 18px; font-size: 0.875rem; color: var(--text-faint); text-align: center; }
   .error-msg {
     display: none;
-    font-size: 12.5px;
+    font-size: 0.875rem;
     color: var(--critical);
     background: var(--critical-bg);
     border: 1px solid rgba(229,72,77,0.3);
@@ -50,7 +49,7 @@
     </div>
 
     <div class="login-title">Analyst sign-in</div>
-    <div class="login-sub">Use your SOC credentials to access the console.</div>
+    <div class="login-sub">Sign in to your analyst account.</div>
 
     <div class="error-msg" id="errorMsg">Incorrect analyst ID or password. Try again.</div>
 
@@ -65,7 +64,7 @@
 
     <button class="btn btn-primary" type="submit" style="width:100%; margin-top:6px;" id="submitBtn">Sign in</button>
 
-    <div class="login-foot">Access is logged and monitored</div>
+    <div class="login-foot">Test access only. Use test credentials.</div>
   </form>
 
 <script src="js/common.js"></script>
@@ -90,10 +89,10 @@
     }
 
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Verifying…';
+    submitBtn.textContent = 'Signing in…';
 
     setTimeout(() => {
-      sessionStorage.setItem('vantage_analyst', id);
+      sessionStorage.setItem('threatpulse_analyst', id);
       window.location.href = 'dashboard.html';
     }, 500);
   });

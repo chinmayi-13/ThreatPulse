@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<script src="js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Incident History · ThreatPulse</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .filter-bar {
@@ -18,8 +17,8 @@
   .search-input { max-width: 280px; }
   .chip-group { display:flex; gap:8px; flex-wrap: wrap; }
   .filter-select { width: auto; min-width: 150px; }
-  .results-count { font-size: 12.5px; color: var(--text-faint); margin-bottom: 12px; }
-  .pagination { display:flex; align-items:center; justify-content:space-between; margin-top: 16px; font-size:12.5px; color: var(--text-dim); }
+  .results-count { font-size: 0.875rem; color: var(--text-faint); margin-bottom: 12px; }
+  .pagination { display:flex; align-items:center; justify-content:space-between; margin-top: 16px; font-size:0.875rem; color: var(--text-dim); }
   .pagination .btn-sm[disabled] { opacity: 0.4; }
 </style>
 </head>
@@ -30,24 +29,28 @@
       <div class="brand-mark"></div>
       <div>
         <div class="brand-name">ThreatPulse</div>
-        <div class="brand-sub">SOC Console</div>
+        <div class="brand-sub">Security Console</div>
       </div>
     </div>
     <nav class="nav">
       <a href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+      <a href="connected-websites.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>Connected Websites</a>
+      <a href="live-logs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Live Logs</a>
       <a href="upload.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>Upload &amp; Analyze</a>
       <a href="incident-history.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Incident History</a>
+      <a href="blocked-ips.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>Blocked IPs</a>
       <a href="report.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M9 12h6M9 16h6M9 8h2"/></svg>Reports</a>
+      <a href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>Profile</a>
+      <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 000-3l-1-.6a7.6 7.6 0 00-.7-1.7l.3-1.1a1.7 1.7 0 00-2.1-2.1l-1.1.3a7.6 7.6 0 00-1.7-.7l-.6-1a1.7 1.7 0 00-3 0l-.6 1a7.6 7.6 0 00-1.7.7l-1.1-.3a1.7 1.7 0 00-2.1 2.1l.3 1.1a7.6 7.6 0 00-.7 1.7l-1 .6a1.7 1.7 0 000 3l1 .6a7.6 7.6 0 00.7 1.7l-.3 1.1a1.7 1.7 0 002.1 2.1l1.1-.3a7.6 7.6 0 001.7.7l.6 1a1.7 1.7 0 003 0l.6-1a7.6 7.6 0 001.7-.7l1.1.3a1.7 1.7 0 002.1-2.1l-.3-1.1a7.6 7.6 0 00.7-1.7z"/></svg>Settings</a>
     </nav>
     <div class="sidebar-foot">
       <div class="analyst">
         <div class="avatar" id="avatarInitial">A</div>
         <div>
           <div class="analyst-name" id="analystNameLabel">Analyst</div>
-          <div class="analyst-role">Tier 2 · SOC</div>
+          <div class="analyst-role">Analyst</div>
         </div>
       </div>
-      
       <a class="logout-link" href="login.html">Sign out</a>
     </div>
   </aside>
@@ -56,7 +59,7 @@
     <div class="topbar">
       <div>
         <h1 class="page-title">Incident History</h1>
-        <div class="page-sub">Search and filter every incident the detection engine has logged.</div>
+        <div class="page-sub">Search, review and update incidents. (Sample records)</div>
       </div>
     </div>
 
@@ -74,7 +77,9 @@
           <option value="">All statuses</option>
           <option value="open">Open</option>
           <option value="acknowledged">Acknowledged</option>
+          <option value="escalated">Escalated</option>
           <option value="resolved">Resolved</option>
+          <option value="false_positive">False positive</option>
         </select>
         <div class="chip-group" id="severityChips">
           <span class="chip active" data-sev="">All severities</span>
@@ -114,9 +119,10 @@
 
 <script src="js/common.js"></script>
 <script>
-  const analystId = sessionStorage.getItem('vantage_analyst') || 'j.alvarez';
-  document.getElementById('analystNameLabel').textContent = analystId;
-  document.getElementById('avatarInitial').textContent = analystId.charAt(0).toUpperCase();
+  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
+  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
+  document.getElementById('analystNameLabel').textContent = displayName;
+  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
 
   const PAGE_SIZE = 10;
   let page = 1;
@@ -170,25 +176,25 @@
     slice.forEach(inc => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="mono">${inc.id}</td>
+        <td class="mono">${escapeHtml(inc.id)}</td>
         <td>${fmtTime(inc.timestamp)}</td>
         <td>${typeLabel(inc.type)}</td>
         <td>${severityBadge(inc.severity)}</td>
-        <td class="mono">${inc.ip}</td>
-        <td>${inc.user}</td>
+        <td class="mono">${escapeHtml(inc.ip)}</td>
+        <td>${escapeHtml(inc.user)}</td>
         <td>${statusBadge(inc.status)}</td>
         <td style="white-space:nowrap;">
-          <a class="btn btn-ghost btn-sm" href="incident-details.html?id=${inc.id}" onclick="event.stopPropagation()">Edit</a>
-          <button class="icon-btn" title="Delete incident" data-id="${inc.id}">
+          <a class="btn btn-ghost btn-sm" href="incident-details.html?id=${encodeURIComponent(inc.id)}" onclick="event.stopPropagation()">Edit</a>
+          <button class="icon-btn" title="Delete test incident" data-id="${escapeHtml(inc.id)}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m2 0v13a1 1 0 01-1 1H8a1 1 0 01-1-1V7h10z"/></svg>
           </button>
         </td>
       `;
-      tr.addEventListener('click', () => location.href = `incident-details.html?id=${inc.id}`);
+      tr.addEventListener('click', () => location.href = `incident-details.html?id=${encodeURIComponent(inc.id)}`);
       tr.querySelector('.icon-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         const id = e.currentTarget.dataset.id;
-        const ok = confirm(`Delete incident ${id}? This cannot be undone.`);
+        const ok = confirm(`Delete test incident ${id}? This cannot be undone.`);
         if (!ok) return;
         // TODO(API): DELETE /api/incidents/{id}
         const all = getIncidents();
