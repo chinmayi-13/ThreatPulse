@@ -238,7 +238,7 @@ function getPolicy() {
   return readRecords('tp_policy', { attempts: 10, windowSeconds: 60, blockMinutes: 30, automatic: false });
 }
 function savePolicy(policy) {
-  // TODO(API): PUT /api/settings/policy
+  // Local preview cache only; SettingsServlet persists the actual policy.
   saveRecords('tp_policy', policy);
 }
 function newRecordId() {
@@ -266,3 +266,35 @@ function fillAnalyst() {
   document.getElementById('analystNameLabel').textContent = name;
   document.getElementById('avatarInitial').textContent = name.charAt(0).toUpperCase();
 }
+
+// Shared authenticated requests for Profile and Settings.
+async function tpRequest(path, options = {}) {
+  const response = await fetch(path, { cache: 'no-store', ...options });
+  if (response.status === 401) {
+    window.location.replace('login.html');
+    throw new Error('Sign in to continue.');
+  }
+  if (!response.ok) {
+    const type = response.headers.get('Content-Type') || '';
+    const message = type.startsWith('text/plain') ? await response.text() : '';
+    throw new Error(message || 'Request failed (' + response.status + '). Check the server.');
+  }
+  return response;
+}
+
+function paintServerIdentity(profile) {
+  document.getElementById('analystNameLabel').textContent = profile.displayName;
+  document.getElementById('avatarInitial').textContent = profile.displayName.charAt(0).toUpperCase();
+  const role = document.querySelector('.analyst-role');
+  if (role) role.textContent = profile.role;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!document.getElementById('analystNameLabel') || location.pathname.endsWith('/profile.html')) return;
+  try {
+    const response = await tpRequest('api/profile');
+    paintServerIdentity(await response.json());
+  } catch (error) {
+    console.error('Unable to load analyst profile:', error.message);
+  }
+});

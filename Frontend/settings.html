@@ -59,12 +59,12 @@
       <p class="small-note">Set the thresholds used for suspicious login activity and temporary IP restrictions.</p>
       <form id="policyForm">
         <div class="form-grid">
-          <div class="field"><label for="maxAttempts">Maximum failed login attempts</label><input class="input" id="maxAttempts" type="number" min="1" max="1000" step="1" required></div>
-          <div class="field"><label for="detectionWindow">Detection window (seconds)</label><input class="input" id="detectionWindow" type="number" min="1" max="3600" step="1" required></div>
-          <div class="field"><label for="blockMinutes">IP block duration (minutes)</label><input class="input" id="blockMinutes" type="number" min="1" max="1440" step="1" required></div>
+          <div class="field"><label for="maxAttempts">Maximum failed login attempts</label><input class="input" id="maxAttempts" disabled type="number" min="1" max="1000" step="1" required></div>
+          <div class="field"><label for="detectionWindow">Detection window (seconds)</label><input class="input" id="detectionWindow" disabled type="number" min="1" max="3600" step="1" required></div>
+          <div class="field"><label for="blockMinutes">IP block duration (minutes)</label><input class="input" id="blockMinutes" disabled type="number" min="1" max="1440" step="1" required></div>
         </div>
-        <label class="checkbox-label"><input id="automaticBlock" type="checkbox"> Enable automatic IP blocking (policy preference only)</label>
-        <button class="btn btn-primary" type="submit">Save policy</button>
+        <label class="checkbox-label"><input id="automaticBlock" disabled type="checkbox"> Enable automatic IP blocking (policy preference only)</label>
+        <button class="btn btn-primary" type="submit" disabled>Save policy</button>
         <p class="form-message" id="policyMessage" role="status"></p>
       </form>
     </section>
@@ -76,19 +76,19 @@
           <form id="passwordForm">
             <div class="field">
               <label for="currentPassword">Current password</label>
-              <input class="input" type="password" id="currentPassword" placeholder="••••••••" autocomplete="current-password">
+              <input class="input" type="password" id="currentPassword" required maxlength="1024" placeholder="••••••••" autocomplete="current-password">
             </div>
             <div class="field">
               <label for="newPassword">New password</label>
-              <input class="input" type="password" id="newPassword" placeholder="At least 8 characters" autocomplete="new-password">
+              <input class="input" type="password" id="newPassword" placeholder="At least 12 characters" minlength="12" maxlength="1024" required autocomplete="new-password">
             </div>
             <div class="field">
               <label for="confirmPassword">Confirm new password</label>
-              <input class="input" type="password" id="confirmPassword" placeholder="Re-enter new password" autocomplete="new-password">
+              <input class="input" type="password" id="confirmPassword" required maxlength="1024" placeholder="Re-enter new password" autocomplete="new-password">
             </div>
             <button class="btn btn-primary btn-sm" type="submit">Update password</button>
-            <div class="error-note" id="passwordError">Passwords don't match, or the new password is too short.</div>
-            <div class="error-note" id="passwordSaved">Password could not be changed. Please try again later.</div>
+            <div class="error-note" id="passwordError">Enter matching passwords of at least 12 characters.</div>
+            <div class="saved-note" id="passwordSaved" role="status">Password changed. Sign in again.</div>
           </form>
         </div>
 
@@ -109,26 +109,27 @@
 
       <div class="panel">
         <div class="panel-title">Notification preferences</div>
+        <p class="form-message" id="notificationMessage" role="status"></p>
         <div class="toggle-row">
           <div>
             <div class="toggle-row-label">Email me on critical incidents</div>
             <div class="toggle-row-sub">Email notification preference</div>
           </div>
-          <div class="switch" id="toggleCriticalEmail"><div class="switch-knob"></div></div>
+          <button class="switch" id="toggleCriticalEmail" type="button" role="switch" aria-label="Critical incident email" aria-checked="false" disabled><span class="switch-knob"></span></button>
         </div>
         <div class="toggle-row">
           <div>
             <div class="toggle-row-label">Weekly summary email</div>
             <div class="toggle-row-sub">Email notification preference</div>
           </div>
-          <div class="switch" id="toggleWeeklySummary"><div class="switch-knob"></div></div>
+          <button class="switch" id="toggleWeeklySummary" type="button" role="switch" aria-label="Weekly summary email" aria-checked="false" disabled><span class="switch-knob"></span></button>
         </div>
         <div class="toggle-row">
           <div>
             <div class="toggle-row-label">Browser alerts</div>
             <div class="toggle-row-sub">Browser notification preference</div>
           </div>
-          <div class="switch" id="toggleBrowserAlerts"><div class="switch-knob"></div></div>
+          <button class="switch" id="toggleBrowserAlerts" type="button" role="switch" aria-label="Browser alerts" aria-checked="false" disabled><span class="switch-knob"></span></button>
         </div>
       </div>
     </div>
@@ -137,45 +138,119 @@
 
 <script src="js/common.js"></script>
 <script>
-  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
-  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
-  document.getElementById('analystNameLabel').textContent = displayName;
-  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
+  fillAnalyst();
+  const policyForm = document.getElementById('policyForm');
+  const policyControls = Array.from(policyForm.querySelectorAll('input, button'));
+  const notifSwitches = {
+    criticalEmail: document.getElementById('toggleCriticalEmail'),
+    weeklySummary: document.getElementById('toggleWeeklySummary'),
+    browserAlerts: document.getElementById('toggleBrowserAlerts')
+  };
+  let preferences = {};
 
-  const policy = getPolicy();
-  document.getElementById('maxAttempts').value = policy.attempts;
-  document.getElementById('detectionWindow').value = policy.windowSeconds;
-  document.getElementById('blockMinutes').value = policy.blockMinutes;
-  document.getElementById('automaticBlock').checked = policy.automatic;
-  document.getElementById('policyForm').addEventListener('submit', event => {
+  function paintNotifications() {
+    Object.entries(notifSwitches).forEach(([key, button]) => {
+      button.classList.toggle('on', preferences[key]);
+      button.setAttribute('aria-checked', String(preferences[key]));
+    });
+  }
+
+  async function loadSettings() {
+    try {
+      const response = await tpRequest('api/settings');
+      const settings = await response.json();
+      document.getElementById('maxAttempts').value = settings.attempts;
+      document.getElementById('detectionWindow').value = settings.windowSeconds;
+      document.getElementById('blockMinutes').value = settings.blockMinutes;
+      document.getElementById('automaticBlock').checked = settings.automatic;
+      savePolicy(settings); // Preview cache for the not-yet-integrated incident screens.
+      preferences = settings;
+      paintNotifications();
+      policyControls.forEach(control => control.disabled = false);
+      Object.values(notifSwitches).forEach(button => button.disabled = false);
+    } catch (error) {
+      showMessage('policyMessage', error.message, true);
+      showMessage('notificationMessage', error.message, true);
+    }
+  }
+
+  policyForm.addEventListener('submit', async event => {
     event.preventDefault();
-    savePolicy({ attempts: Number(document.getElementById('maxAttempts').value),
+    const policy = {
+      attempts: Number(document.getElementById('maxAttempts').value),
       windowSeconds: Number(document.getElementById('detectionWindow').value),
       blockMinutes: Number(document.getElementById('blockMinutes').value),
-      automatic: document.getElementById('automaticBlock').checked });
-    showMessage('policyMessage', 'Policy saved.');
+      automatic: document.getElementById('automaticBlock').checked
+    };
+    policyControls.forEach(control => control.disabled = true);
+    try {
+      await tpRequest('api/settings', {
+        method: 'POST', body: new URLSearchParams({ section: 'policy', ...policy })
+      });
+      savePolicy(policy);
+      showMessage('policyMessage', 'Policy saved.');
+    } catch (error) {
+      showMessage('policyMessage', error.message, true);
+    } finally {
+      policyControls.forEach(control => control.disabled = false);
+    }
   });
 
-  // --- Change password (front-end only — no backend in this demo) -------
-  // TODO(API): POST /api/auth/change-password { currentPassword, newPassword }
-  document.getElementById('passwordForm').addEventListener('submit', (e) => {
-    e.preventDefault();
+  Object.entries(notifSwitches).forEach(([key, button]) => {
+    button.addEventListener('click', async () => {
+      const enabled = !preferences[key];
+      button.disabled = true;
+      try {
+        await tpRequest('api/settings', {
+          method: 'POST', body: new URLSearchParams({ section: 'notifications', key, enabled })
+        });
+        preferences[key] = enabled;
+        paintNotifications();
+        showMessage('notificationMessage', 'Preference saved.');
+      } catch (error) {
+        showMessage('notificationMessage', error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+
+  const passwordForm = document.getElementById('passwordForm');
+  passwordForm.addEventListener('submit', async event => {
+    event.preventDefault();
     const errorNote = document.getElementById('passwordError');
     const savedNote = document.getElementById('passwordSaved');
+    const button = passwordForm.querySelector('button');
     errorNote.style.display = 'none';
     savedNote.style.display = 'none';
-
     const current = document.getElementById('currentPassword').value;
     const next = document.getElementById('newPassword').value;
     const confirm = document.getElementById('confirmPassword').value;
-
-    if (!current || next.length < 8 || next !== confirm) {
+    if (!current || next.length < 12 || next.length > 1024 || next !== confirm || next === current) {
+      errorNote.textContent = 'Choose a different password of at least 12 characters and confirm it.';
       errorNote.style.display = 'block';
       return;
     }
-    document.getElementById('passwordForm').reset();
-    savedNote.style.display = 'block';
-    setTimeout(() => savedNote.style.display = 'none', 2500);
+    button.disabled = true;
+    try {
+      await tpRequest('api/auth/change-password', {
+        method: 'POST', body: new URLSearchParams({ currentPassword: current, newPassword: next })
+      });
+      passwordForm.reset();
+      Object.keys(sessionStorage).forEach(key => {
+        if (key.startsWith('threatpulse_') || key.startsWith('tp_')) sessionStorage.removeItem(key);
+      });
+      localStorage.removeItem('threatpulse_display_name');
+      localStorage.removeItem('threatpulse_role');
+      savedNote.style.display = 'block';
+      alert('Password changed. Sign in with your new password.');
+      window.location.replace('login.html');
+    } catch (error) {
+      errorNote.textContent = error.message;
+      errorNote.style.display = 'block';
+    } finally {
+      button.disabled = false;
+    }
   });
 
   const themeSwitch = document.getElementById('themeSwitch');
@@ -195,26 +270,7 @@
   });
   updateThemeSwitch();
 
-  // --- Notification preferences ------------------------------------------
-  const notifSwitches = {
-    criticalEmail: document.getElementById('toggleCriticalEmail'),
-    weeklySummary: document.getElementById('toggleWeeklySummary'),
-    browserAlerts: document.getElementById('toggleBrowserAlerts'),
-  };
-  function paintNotifSwitches() {
-    const prefs = getNotificationPrefs();
-    Object.keys(notifSwitches).forEach(key => notifSwitches[key].classList.toggle('on', !!prefs[key]));
-  }
-  Object.keys(notifSwitches).forEach(key => {
-    notifSwitches[key].addEventListener('click', () => {
-      const prefs = getNotificationPrefs();
-      prefs[key] = !prefs[key];
-      // TODO(API): PATCH /api/analysts/{id}/notifications
-      saveNotificationPrefs(prefs);
-      paintNotifSwitches();
-    });
-  });
-  paintNotifSwitches();
+  loadSettings();
 </script>
 </body>
 </html>

@@ -67,15 +67,15 @@
       <div class="edit-row">
         <div class="field">
           <label for="editName">Display name</label>
-          <input class="input" id="editName" placeholder="j.alvarez">
+          <input class="input" id="editName" placeholder="Display name" maxlength="100" disabled>
         </div>
         <div class="field">
           <label for="editRole">Role</label>
-          <input class="input" id="editRole" placeholder="Tier 2 Analyst">
+          <input class="input" id="editRole" readonly>
         </div>
-        <button class="btn btn-secondary" id="saveProfileBtn">Save</button>
+        <button class="btn btn-secondary" id="saveProfileBtn" disabled>Save</button>
       </div>
-      <div class="saved-note" id="profileSaved">Profile updated.</div>
+      <div class="form-message" id="profileSaved" role="status"></div>
     </div>
 
     <div class="grid profile-stats" style="margin-bottom:16px;">
@@ -110,39 +110,52 @@
 
 <script src="js/common.js"></script>
 <script>
-  const PROFILE_NAME_KEY = 'threatpulse_display_name';
-  const PROFILE_ROLE_KEY = 'threatpulse_role';
+  const nameInput = document.getElementById('editName');
+  const saveButton = document.getElementById('saveProfileBtn');
 
-  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
-  const displayName = localStorage.getItem(PROFILE_NAME_KEY) || analystId;
-  const role = localStorage.getItem(PROFILE_ROLE_KEY) || 'Tier 2 Analyst';
-
-  function paintIdentity() {
-    document.getElementById('analystNameLabel').textContent = displayNameNow();
-    document.getElementById('avatarInitial').textContent = displayNameNow().charAt(0).toUpperCase();
-    document.getElementById('profileName').textContent = displayNameNow();
-    document.getElementById('profileAvatar').textContent = displayNameNow().charAt(0).toUpperCase();
-    document.getElementById('profileRoleText').textContent = (localStorage.getItem(PROFILE_ROLE_KEY) || role) + ' · Security Operations Center';
+  function paintProfile(profile) {
+    paintServerIdentity(profile);
+    nameInput.value = profile.displayName;
+    document.getElementById('editRole').value = profile.role;
+    document.getElementById('profileName').textContent = profile.displayName;
+    document.getElementById('profileAvatar').textContent = profile.displayName.charAt(0).toUpperCase();
+    document.getElementById('profileRoleText').textContent = profile.role + ' · Security Operations Center';
   }
-  function displayNameNow() { return localStorage.getItem(PROFILE_NAME_KEY) || analystId; }
 
-  document.getElementById('editName').value = displayName;
-  document.getElementById('editRole').value = role;
-  paintIdentity();
+  async function loadProfile() {
+    try {
+      const response = await tpRequest('api/profile');
+      paintProfile(await response.json());
+      nameInput.disabled = false;
+      saveButton.disabled = false;
+    } catch (error) {
+      showMessage('profileSaved', error.message, true);
+    }
+  }
+
+  saveButton.addEventListener('click', async () => {
+    const displayName = nameInput.value.trim();
+    if (!displayName || displayName.length > 100) {
+      showMessage('profileSaved', 'Enter a valid display name.', true);
+      return;
+    }
+    saveButton.disabled = true;
+    try {
+      await tpRequest('api/profile', {
+        method: 'POST', body: new URLSearchParams({ displayName })
+      });
+      const response = await tpRequest('api/profile');
+      paintProfile(await response.json());
+      showMessage('profileSaved', 'Profile updated.');
+    } catch (error) {
+      showMessage('profileSaved', error.message, true);
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
 
   document.getElementById('statResolvedAll').textContent = getIncidents().filter(i => i.status === 'resolved').length;
-
-  // TODO(API): PATCH /api/analysts/{id} { displayName, role }
-  document.getElementById('saveProfileBtn').addEventListener('click', () => {
-    const name = document.getElementById('editName').value.trim() || analystId;
-    const newRole = document.getElementById('editRole').value.trim() || 'Tier 2 Analyst';
-    localStorage.setItem(PROFILE_NAME_KEY, name);
-    localStorage.setItem(PROFILE_ROLE_KEY, newRole);
-    paintIdentity();
-    const note = document.getElementById('profileSaved');
-    note.style.display = 'block';
-    setTimeout(() => note.style.display = 'none', 2200);
-  });
+  loadProfile();
 </script>
 </body>
 </html>
