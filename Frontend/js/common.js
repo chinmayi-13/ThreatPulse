@@ -191,7 +191,23 @@ function escapeHtml(value) {
 
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.logout-link').forEach(link => {
-    link.addEventListener('click', () => sessionStorage.removeItem('threatpulse_analyst'));
+    link.addEventListener('click', async (event) => {
+      event.preventDefault();
+      try {
+        const response = await fetch('api/auth/logout', { method: 'POST' });
+        if (!response.ok) throw new Error('Unable to sign out. Please retry.');
+        Object.keys(sessionStorage).forEach(key => {
+          if (key.startsWith('threatpulse_') || key.startsWith('tp_')) {
+            sessionStorage.removeItem(key);
+          }
+        });
+        localStorage.removeItem('threatpulse_display_name');
+        localStorage.removeItem('threatpulse_role');
+        window.location.replace('login.html');
+      } catch (error) {
+        alert(error.message);
+      }
+    });
   });
 });
 

@@ -1,0 +1,63 @@
+import java.io.IOException;
+import java.sql.*;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+
+@WebServlet("/api/auth/login")
+public class LoginServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest request,
+                          HttpServletResponse response) throws IOException {
+        request.setCharacterEncoding("UTF-8");
+        response.setContentType("text/plain;charset=UTF-8");
+
+        String username = request.getParameter("username");
+        String password = request.getParameter("password");
+
+        if (username == null || username.isBlank() || username.length() > 50 ||
+            password == null || password.isEmpty() || password.length() > 1024) {
+            response.setStatus(400);
+            response.getWriter().print("Enter valid login details.");
+            return;
+        }
+
+        String sql = "SELECT user_id, username, display_name, password_hash, role "
+                   + "FROM users WHERE username = ?";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, username.trim());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next() || !PasswordUtil.verifyPassword(password, rs.getString("password_hash"))) {
+                    response.setStatus(401);
+                    response.getWriter().print("Incorrect analyst ID or password.");
+                    return;
+                }
+                if (!"Admin".equalsIgnoreCase(rs.getString("role"))) {
+                    response.setStatus(403);
+                    response.getWriter().print("Access is restricted to administrators.");
+                    return;
+                }
+
+                // Start a fresh session after successful authentication.
+                HttpSession oldSession = request.getSession(false);
+                if (oldSession != null) oldSession.invalidate();
+
+                HttpSession session = request.getSession(true);
+                session.setAttribute("userId", rs.getInt("user_id"));
+                session.setAttribute("username", rs.getString("username"));
+                session.setAttribute("displayName", rs.getString("display_name"));
+                session.setAttribute("role", rs.getString("role"));
+                session.setMaxInactiveInterval(30 * 60);
+
+                response.getWriter().print(rs.getString("username"));
+            }
+        } catch (Exception e) {
+            log("Login failed", e);
+            response.setStatus(500);
+            response.getWriter().print("Unable to sign in. Check the server connection.");
+        }
+    }
+}

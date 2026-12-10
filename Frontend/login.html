@@ -69,14 +69,11 @@
 
 <script src="js/common.js"></script>
 <script>
-  // TODO(API): POST /api/auth/login  { analystId, password } -> { token, name, role }
-  // Swap the setTimeout mock below for the real fetch call. On success,
-  // store the session token and redirect to dashboard.html.
   const form = document.getElementById('loginForm');
   const errorMsg = document.getElementById('errorMsg');
   const submitBtn = document.getElementById('submitBtn');
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errorMsg.style.display = 'none';
     const id = document.getElementById('analystId').value.trim();
@@ -91,10 +88,26 @@
     submitBtn.disabled = true;
     submitBtn.textContent = 'Signing in…';
 
-    setTimeout(() => {
-      sessionStorage.setItem('threatpulse_analyst', id);
-      window.location.href = 'dashboard.html';
-    }, 500);
+    try {
+      const response = await fetch('api/auth/login', {
+        method: 'POST',
+        body: new URLSearchParams({ username: id, password: pw })
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? 'Incorrect analyst ID or password.' :
+          'Unable to sign in. Check your details or server connection.');
+      }
+      sessionStorage.setItem('threatpulse_analyst', await response.text());
+      localStorage.removeItem('threatpulse_display_name');
+      localStorage.removeItem('threatpulse_role');
+      window.location.replace('dashboard.html');
+    } catch (error) {
+      errorMsg.textContent = error.message;
+      errorMsg.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Sign in';
+    }
   });
 </script>
 </body>
