@@ -92,12 +92,18 @@
     <div class="topbar">
       <div>
         <h1 class="page-title">Upload &amp; Analyze</h1>
-        <div class="page-sub">Upload a CSV file to review security events.</div>
+        <div class="page-sub">Import security logs for a registered website.</div>
       </div>
     </div>
 
     <div class="panel" style="margin-bottom:18px;">
       <div class="panel-title">Log file</div>
+      <div class="field" style="margin-bottom:16px;">
+        <label for="logWebsite">Website</label>
+        <select class="input" id="logWebsite" disabled>
+          <option value="">Loading websites…</option>
+        </select>
+      </div>
       <div class="dropzone" id="dropzone">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="margin:0 auto 12px; display:block;"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
         <div class="dropzone-title">Drag a CSV file here, or click to browse</div>
@@ -116,130 +122,16 @@
         <span class="file-remove" id="fileRemove">Remove</span>
       </div>
 
-      <div class="progress-wrap" id="progressWrap">
-        <div class="progress-label"><span id="progressLabel">Uploading…</span><span id="progressPct">0%</span></div>
-        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-        <div class="progress-steps">
-          <div class="progress-step" id="step1"><span class="step-dot"></span>Parsing CSV</div>
-          <div class="progress-step" id="step2"><span class="step-dot"></span>Rule-based scan</div>
-          <div class="progress-step" id="step3"><span class="step-dot"></span>Isolation Forest scoring</div>
-          <div class="progress-step" id="step4"><span class="step-dot"></span>Writing incidents</div>
-        </div>
+      <div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="analyzeBtn" disabled>Import logs</button>
+        <button class="btn btn-ghost" id="sampleBtn" type="button">Use sample CSV</button>
       </div>
-
-      <div style="margin-top:18px; display:flex; gap:10px;">
-        <button class="btn btn-primary" id="analyzeBtn" disabled>Analyze log file</button>
-        <button class="btn btn-ghost" id="sampleBtn">View sample results</button>
-      </div>
-    </div>
-
-    <div class="panel results-summary" id="resultsPanel">
-      <div class="panel-title">Sample results</div>
-      <div class="summary-row" id="summaryRow"></div>
-      <div class="table-wrap">
-        <table class="data" id="resultsTable">
-          <thead><tr><th>Detection</th><th>Type</th><th>Severity</th><th>Source IP</th><th>Detail</th></tr></thead>
-          <tbody id="resultsBody"></tbody>
-        </table>
-      </div>
-      <div style="margin-top:16px;">
-        <a class="btn btn-secondary" href="incident-history.html">View in Incident History</a>
-      </div>
+      <p id="uploadMessage" role="status" aria-live="polite" style="margin-top:12px;"></p>
     </div>
   </main>
 </div>
 
 <script src="js/common.js"></script>
-<script>
-  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
-  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
-  document.getElementById('analystNameLabel').textContent = displayName;
-  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
-
-  const dropzone = document.getElementById('dropzone');
-  const fileInput = document.getElementById('fileInput');
-  const fileRow = document.getElementById('fileRow');
-  const fileName = document.getElementById('fileName');
-  const fileSize = document.getElementById('fileSize');
-  const analyzeBtn = document.getElementById('analyzeBtn');
-  let selectedFile = null;
-
-  dropzone.addEventListener('click', () => fileInput.click());
-  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
-  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
-  dropzone.addEventListener('drop', e => {
-    e.preventDefault();
-    dropzone.classList.remove('drag');
-    if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
-  });
-  fileInput.addEventListener('change', () => { if (fileInput.files.length) setFile(fileInput.files[0]); });
-
-  function setFile(file) {
-    selectedFile = file;
-    fileName.textContent = file.name;
-    fileSize.textContent = `${(file.size / 1024).toFixed(1)} KB`;
-    fileRow.classList.add('show');
-    analyzeBtn.disabled = false;
-  }
-
-  document.getElementById('fileRemove').addEventListener('click', (e) => {
-    e.stopPropagation();
-    selectedFile = null;
-    fileRow.classList.remove('show');
-    fileInput.value = '';
-    analyzeBtn.disabled = true;
-  });
-
-  document.getElementById('sampleBtn').addEventListener('click', () => {
-    showResults();
-  });
-
-  // TODO(API): POST /api/logs/analyze (multipart form, field name "file")
-  // Java servlet streams the CSV to the Flask AI service, which runs the
-  // rule engine + Isolation Forest and returns detected events. Replace
-  // runAnalysis() below with the real request/response handling — keep
-  // the resulting incident shape consistent with common.js so the results
-  // table and downstream pages (Incident Details/History) don't change.
-  analyzeBtn.addEventListener('click', runAnalysis);
-
-  function runAnalysis() {
-    if (!selectedFile) return;
-    document.getElementById('resultsPanel').classList.remove('show');
-    alert('Analysis is currently unavailable. Please try again later.');
-  }
-
-  function showResults() {
-    // Display existing sample incidents; this does not analyze the file.
-    const batch = getIncidents().slice(0, 9);
-    const counts = { critical: 0, high: 0, medium: 0, low: 0 };
-    batch.forEach(b => counts[b.severity]++);
-
-    const summaryRow = document.getElementById('summaryRow');
-    summaryRow.innerHTML = `
-      <div class="summary-chip"><div class="n">${batch.length}</div><div class="l">Events flagged</div></div>
-      <div class="summary-chip"><div class="n" style="color:var(--critical)">${counts.critical}</div><div class="l">Critical</div></div>
-      <div class="summary-chip"><div class="n" style="color:var(--high)">${counts.high}</div><div class="l">High</div></div>
-      <div class="summary-chip"><div class="n" style="color:var(--medium)">${counts.medium}</div><div class="l">Medium</div></div>
-      <div class="summary-chip"><div class="n" style="color:var(--low)">${counts.low}</div><div class="l">Low</div></div>
-    `;
-
-    const body = document.getElementById('resultsBody');
-    body.innerHTML = '';
-    batch.forEach(inc => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${escapeHtml(inc.id)}</td>
-        <td>${typeLabel(inc.type)}<div style="font-size:0.8125rem;color:var(--text-faint)">${THREAT_TYPES[inc.type].method}</div></td>
-        <td>${severityBadge(inc.severity)}</td>
-        <td class="mono">${escapeHtml(inc.ip)}</td>
-        <td style="max-width:320px;">${escapeHtml(inc.detail)}</td>
-      `;
-      tr.addEventListener('click', () => location.href = `incident-details.html?id=${encodeURIComponent(inc.id)}`);
-      body.appendChild(tr);
-    });
-
-    document.getElementById('resultsPanel').classList.add('show');
-  }
-</script>
+<script src="js/upload.js"></script>
 </body>
 </html>

@@ -59,21 +59,23 @@
     <div class="topbar">
       <div>
         <h1 class="page-title">Incident History</h1>
-        <div class="page-sub">Search, review and update incidents. (Sample records)</div>
+        <div class="page-sub">Search, review and update detected incidents.</div>
       </div>
     </div>
 
     <div class="panel" style="margin-bottom:18px;">
       <div class="filter-bar">
         <input class="input search-input" id="searchInput" placeholder="Search by ID, IP, user, or endpoint…">
-        <select class="input filter-select" id="typeFilter">
+        <select class="input filter-select" id="incidentWebsiteFilter" aria-label="Website"><option value="">All websites</option></select>
+        <select class="input filter-select" id="typeFilter" aria-label="Detection type">
           <option value="">All detection types</option>
           <option value="brute_force">Brute-force login</option>
           <option value="dos_flood">Request flooding (DoS/bot)</option>
           <option value="payload">Suspicious payload (SQLi/XSS)</option>
           <option value="anomaly">Behavioral anomaly</option>
         </select>
-        <select class="input filter-select" id="statusFilter">
+        <select class="input filter-select" id="statusFilter" aria-label="Status">
+          <option value="active" selected>Active incidents</option>
           <option value="">All statuses</option>
           <option value="open">Open</option>
           <option value="acknowledged">Acknowledged</option>
@@ -90,12 +92,12 @@
         </div>
       </div>
 
-      <div class="results-count" id="resultsCount">— incidents</div>
+      <div class="results-count" id="resultsCount" role="status">Loading incidents…</div>
 
       <div class="table-wrap">
         <table class="data">
           <thead>
-            <tr><th>ID</th><th>Detected</th><th>Type</th><th>Severity</th><th>Source IP</th><th>User</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>ID</th><th>Detected</th><th>Website</th><th>Type</th><th>Severity</th><th>Source IP</th><th>User</th><th>Status</th><th>Actions</th></tr>
           </thead>
           <tbody id="tableBody"></tbody>
         </table>
@@ -118,103 +120,6 @@
 </div>
 
 <script src="js/common.js"></script>
-<script>
-  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
-  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
-  document.getElementById('analystNameLabel').textContent = displayName;
-  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
-
-  const PAGE_SIZE = 10;
-  let page = 1;
-  let activeSeverity = '';
-
-  const searchInput = document.getElementById('searchInput');
-  const typeFilter = document.getElementById('typeFilter');
-  const statusFilter = document.getElementById('statusFilter');
-  const tableBody = document.getElementById('tableBody');
-  const resultsCount = document.getElementById('resultsCount');
-  const emptyState = document.getElementById('emptyState');
-  const pageInfo = document.getElementById('pageInfo');
-
-  document.getElementById('severityChips').addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip) return;
-    document.querySelectorAll('#severityChips .chip').forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    activeSeverity = chip.dataset.sev;
-    page = 1;
-    render();
-  });
-
-  [searchInput, typeFilter, statusFilter].forEach(el =>
-    el.addEventListener('input', () => { page = 1; render(); })
-  );
-
-  function getFiltered() {
-    // TODO(API): GET /api/incidents?q=&type=&status=&severity=&page=
-    const q = searchInput.value.trim().toLowerCase();
-    return getIncidents().filter(inc => {
-      if (activeSeverity && inc.severity !== activeSeverity) return false;
-      if (typeFilter.value && inc.type !== typeFilter.value) return false;
-      if (statusFilter.value && inc.status !== statusFilter.value) return false;
-      if (q && !(`${inc.id} ${inc.ip} ${inc.user} ${inc.endpoint}`.toLowerCase().includes(q))) return false;
-      return true;
-    });
-  }
-
-  function render() {
-    const filtered = getFiltered();
-    resultsCount.textContent = `${filtered.length} incident${filtered.length === 1 ? '' : 's'}`;
-
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-    if (page > totalPages) page = totalPages;
-    const slice = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-    tableBody.innerHTML = '';
-    emptyState.style.display = slice.length ? 'none' : 'block';
-
-    slice.forEach(inc => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td class="mono">${escapeHtml(inc.id)}</td>
-        <td>${fmtTime(inc.timestamp)}</td>
-        <td>${typeLabel(inc.type)}</td>
-        <td>${severityBadge(inc.severity)}</td>
-        <td class="mono">${escapeHtml(inc.ip)}</td>
-        <td>${escapeHtml(inc.user)}</td>
-        <td>${statusBadge(inc.status)}</td>
-        <td style="white-space:nowrap;">
-          <a class="btn btn-ghost btn-sm" href="incident-details.html?id=${encodeURIComponent(inc.id)}" onclick="event.stopPropagation()">Edit</a>
-          <button class="icon-btn" title="Delete test incident" data-id="${escapeHtml(inc.id)}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m2 0v13a1 1 0 01-1 1H8a1 1 0 01-1-1V7h10z"/></svg>
-          </button>
-        </td>
-      `;
-      tr.addEventListener('click', () => location.href = `incident-details.html?id=${encodeURIComponent(inc.id)}`);
-      tr.querySelector('.icon-btn').addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = e.currentTarget.dataset.id;
-        const ok = confirm(`Delete test incident ${id}? This cannot be undone.`);
-        if (!ok) return;
-        // TODO(API): DELETE /api/incidents/{id}
-        const all = getIncidents();
-        const idx = all.findIndex(i => i.id === id);
-        if (idx !== -1) all.splice(idx, 1);
-        saveIncidents();
-        render();
-      });
-      tableBody.appendChild(tr);
-    });
-
-    pageInfo.textContent = `Page ${page} of ${totalPages}`;
-    document.getElementById('prevPage').disabled = page <= 1;
-    document.getElementById('nextPage').disabled = page >= totalPages;
-  }
-
-  document.getElementById('prevPage').addEventListener('click', () => { if (page > 1) { page--; render(); } });
-  document.getElementById('nextPage').addEventListener('click', () => { page++; render(); });
-
-  render();
-</script>
+<script src="js/incident-history.js"></script>
 </body>
 </html>

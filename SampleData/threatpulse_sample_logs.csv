@@ -1,0 +1,9 @@
+timestamp,source_ip,user,endpoint,status_code,user_agent
+2026-12-12 10:00:01,192.0.2.10,student,/login,200,Safari
+2026-12-12 10:01:01,192.0.2.20,admin,/login,401,Chrome
+2026-12-12 10:01:03,192.0.2.20,admin,/login,401,Chrome
+2026-12-12 10:01:05,192.0.2.20,admin,/login,401,Chrome
+2026-12-12 10:01:07,192.0.2.20,admin,/login,401,Chrome
+2026-12-12 10:01:09,192.0.2.20,admin,/login,401,Chrome
+2026-12-12 10:02:00,192.0.2.30,student,/home,200,Firefox
+2026-12-12 10:02:05,192.0.2.30,student,/search,200,Firefox

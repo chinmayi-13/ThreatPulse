@@ -15,8 +15,8 @@ public class CreateAdmin {
             console.readPassword("Enter password: ")
         );
 
-        if (password.length() < 12) {
-            System.out.println("Use at least 12 characters.");
+        if (password.length() < 8) {
+            System.out.println("Use at least 8 characters.");
             return;
         }
 

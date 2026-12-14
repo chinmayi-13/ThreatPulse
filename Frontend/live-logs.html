@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Live Logs · ThreatPulse</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/status-dropdown.css">
 </head>
 <body>
 <div class="app">
@@ -41,15 +42,32 @@
   </aside>
 
   <main class="main">
-    <div class="topbar"><div><h1 class="page-title">Live Logs</h1><div class="page-sub">View incoming application activity.</div></div></div>
-    <div class="panel"><div class="table-wrap"><table class="data"><thead><tr><th>Timestamp</th><th>Source IP</th><th>User</th><th>Endpoint</th><th>Status code</th></tr></thead><tbody><tr><td colspan="5">No logs received.</td></tr></tbody></table></div></div>
+    <div class="topbar"><div><h1 class="page-title">Live Logs</h1><div class="page-sub">View recorded website activity, including imported logs.</div></div></div>
+    <div class="panel">
+      <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; margin-bottom:16px;">
+        <div class="field" style="margin:0; min-width:160px; flex:1;">
+          <label for="logWebsiteFilter">Website</label>
+          <select class="input" id="logWebsiteFilter"><option value="">All websites</option></select>
+        </div>
+        <div class="field" style="margin:0; min-width:140px; flex:1;">
+          <label for="logStatusFilter">HTTP status code</label>
+          <select class="input" id="logStatusFilter">
+             <option value="">All statuses</option>
+             <option value="200">200 - OK</option>
+             <option value="401">401 - Unauthorized</option>
+           </select>
+        </div>
+        <button class="btn btn-secondary" id="refreshLogs" type="button">Refresh</button>
+        <button class="btn btn-secondary" id="runDetection" type="button">Run detection</button>
+      </div>
+      <p id="detectionMessage" role="status" style="margin-bottom:12px; color:var(--text-dim);"></p>
+      <p id="logMessage" role="status" style="margin-bottom:12px; color:var(--text-dim);">Loading logs…</p>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Timestamp</th><th>Website</th><th>Source IP</th><th>User</th><th>Endpoint</th><th>Status code</th></tr></thead><tbody id="logRows"><tr><td colspan="6">Loading logs…</td></tr></tbody></table></div>
+    </div>
   </main>
 </div>
 <script src="js/common.js"></script>
-<script>
-  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'Analyst';
-  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
-  document.getElementById('analystNameLabel').textContent = displayName;
-  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
-</script>
+<script src="js/live-logs.js"></script>
+<script src="js/status-dropdown.js"></script>
+<script src="js/detection.js"></script>
 </body></html>
