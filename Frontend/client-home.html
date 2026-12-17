@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="js/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ThreatPulse — Client home</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body.login-body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+  .login-card {
+    width: 380px;
+    max-width: calc(100vw - 40px);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 34px 30px 28px;
+  }
+  .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
+  .login-title { font-size: 1.0625rem; margin-bottom: 4px; }
+  .login-sub { font-size: 0.875rem; color: var(--text-dim); margin-bottom: 22px; }
+  .login-foot { margin-top: 18px; font-size: 0.875rem; color: var(--text-faint); text-align: center; }
+  .error-msg {
+    display: none;
+    font-size: 0.875rem;
+    color: var(--critical);
+    background: var(--critical-bg);
+    border: 1px solid rgba(229,72,77,0.3);
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body class="login-body">
+  <main class="login-card" style="max-width:600px; width:calc(100% - 32px)">
+    <div class="login-brand"><div class="brand-mark"></div><div><div class="brand-name">ThreatPulse</div><div class="brand-sub">Client account</div></div></div>
+    <h1 class="login-title" id="welcome">Your websites</h1>
+    <p class="login-sub">Websites assigned to your account by the administrator.</p>
+    <div id="websites" aria-live="polite">Loading websites…</div>
+    <button class="btn btn-primary" id="logout" type="button" style="margin-top:20px">Sign out</button>
+    <p id="message" role="alert"></p>
+  </main>
+<script>
+async function load() {
+  try {
+    const response = await fetch('api/client/websites');
+    if (response.status === 401) { window.location.replace('login.html'); return; }
+    if (!response.ok) throw new Error('Unable to load your websites.');
+    const websites = await response.json();
+    const container = document.getElementById('websites');
+    container.replaceChildren();
+    if (!websites.length) { container.textContent = 'No websites assigned yet.'; return; }
+    for (const website of websites) {
+      const item = document.createElement('p');
+      item.textContent = website.website_name + ' — ' + website.website_url;
+      container.appendChild(item);
+    }
+  } catch (error) { document.getElementById('websites').textContent = error.message; }
+}
+document.getElementById('logout').addEventListener('click', async () => {
+  try {
+    const response = await fetch('api/auth/logout', {method:'POST'});
+    if (!response.ok) throw new Error('Unable to sign out.');
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('threatpulse_') || key.startsWith('tp_')) sessionStorage.removeItem(key);
+    }
+    localStorage.removeItem('threatpulse_display_name');
+    localStorage.removeItem('threatpulse_role');
+    window.location.replace('login.html');
+  } catch (error) { document.getElementById('message').textContent = error.message; }
+});
+load();
+</script>
+</body>
+</html>

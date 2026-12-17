@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="js/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ThreatPulse — Client registration</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body.login-body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+  .login-card {
+    width: 380px;
+    max-width: calc(100vw - 40px);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 34px 30px 28px;
+  }
+  .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
+  .login-title { font-size: 1.0625rem; margin-bottom: 4px; }
+  .login-sub { font-size: 0.875rem; color: var(--text-dim); margin-bottom: 22px; }
+  .login-foot { margin-top: 18px; font-size: 0.875rem; color: var(--text-faint); text-align: center; }
+  .error-msg {
+    display: none;
+    font-size: 0.875rem;
+    color: var(--critical);
+    background: var(--critical-bg);
+    border: 1px solid rgba(229,72,77,0.3);
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body class="login-body">
+  <form class="login-card" id="registrationForm">
+    <div class="login-brand"><div class="brand-mark"></div><div><div class="brand-name">ThreatPulse</div><div class="brand-sub">Client registration</div></div></div>
+    <div class="login-title">Create a client account</div>
+    <div class="login-sub">Register to view your website's security status.</div>
+    <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" autocomplete="username" minlength="3" maxlength="50" pattern="[A-Za-z0-9._\-]+" required></div>
+    <div class="field"><label for="displayName">Name / company</label><input class="input" id="displayName" name="displayName" maxlength="100" required></div>
+    <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" maxlength="100" autocomplete="email" required></div>
+    <div class="field"><label for="password">Password (minimum 12 characters)</label><input class="input" id="password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required></div>
+    <div class="field"><label for="confirm">Confirm password</label><input class="input" id="confirm" type="password" autocomplete="new-password" required></div>
+    <div class="error-msg" id="errorMsg" role="alert"></div>
+    <button class="btn btn-primary" type="submit" id="submitBtn" style="width:100%">Create account</button>
+    <div class="login-foot"><a href="login.html">Return to sign in</a></div>
+  </form>
+<script>
+const form = document.getElementById('registrationForm');
+const errorMsg = document.getElementById('errorMsg');
+const button = document.getElementById('submitBtn');
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  errorMsg.style.display = 'none';
+  if (form.password.value !== document.getElementById('confirm').value) {
+    errorMsg.textContent = 'Passwords do not match.';
+    errorMsg.style.display = 'block';
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch('api/auth/register', {method:'POST', body:new URLSearchParams(new FormData(form))});
+    if (!response.ok) throw new Error(await response.text());
+    window.location.replace('login.html');
+  } catch (error) {
+    errorMsg.textContent = error.message;
+    errorMsg.style.display = 'block';
+  } finally { button.disabled = false; }
+});
+</script>
+</body>
+</html>

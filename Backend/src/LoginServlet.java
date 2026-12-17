@@ -32,12 +32,13 @@ public class LoginServlet extends HttpServlet {
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next() || !PasswordUtil.verifyPassword(password, rs.getString("password_hash"))) {
                     response.setStatus(401);
-                    response.getWriter().print("Incorrect analyst ID or password.");
+                    response.getWriter().print("Incorrect username or password.");
                     return;
                 }
-                if (!"Admin".equalsIgnoreCase(rs.getString("role"))) {
+                String role = rs.getString("role");
+                if (!"Admin".equalsIgnoreCase(role) && !"Client".equalsIgnoreCase(role)) {
                     response.setStatus(403);
-                    response.getWriter().print("Access is restricted to administrators.");
+                    response.getWriter().print("This account is not permitted to sign in.");
                     return;
                 }
 
@@ -49,9 +50,10 @@ public class LoginServlet extends HttpServlet {
                 session.setAttribute("userId", rs.getInt("user_id"));
                 session.setAttribute("username", rs.getString("username"));
                 session.setAttribute("displayName", rs.getString("display_name"));
-                session.setAttribute("role", rs.getString("role"));
+                session.setAttribute("role", role);
                 session.setMaxInactiveInterval(30 * 60);
 
+                response.setHeader("X-ThreatPulse-Role", "Admin".equalsIgnoreCase(role) ? "Admin" : "Client");
                 response.getWriter().print(rs.getString("username"));
             }
         } catch (Exception e) {

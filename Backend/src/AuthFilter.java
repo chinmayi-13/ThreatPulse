@@ -39,14 +39,14 @@ public class AuthFilter implements Filter {
 
         response.setHeader("Cache-Control", "no-store");
         if (path.equals("/login.html") || path.equals("/api/auth/login") ||
-            path.equals("/api/auth/logout")) {
+            path.equals("/api/auth/logout") || path.equals("/client-register.html") ||
+            path.equals("/api/auth/register")) {
             chain.doFilter(req, res);
             return;
         }
 
         HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute("userId") == null ||
-            !"Admin".equalsIgnoreCase((String) session.getAttribute("role"))) {
+        if (session == null || session.getAttribute("userId") == null) {
             if (path.startsWith("/api/")) {
                 response.setStatus(401);
                 response.setContentType("text/plain;charset=UTF-8");
@@ -54,6 +54,34 @@ public class AuthFilter implements Filter {
             } else {
                 response.sendRedirect(request.getContextPath() + "/login.html");
             }
+            return;
+        }
+
+        String role = (String) session.getAttribute("role");
+        boolean admin = "Admin".equalsIgnoreCase(role);
+        boolean client = "Client".equalsIgnoreCase(role);
+        boolean read = method.equals("GET") || method.equals("HEAD");
+
+        // A client may use only explicitly approved pages and APIs.
+        // New client APIs must be ownership-scoped before being allowed here.
+        if (client) {
+            boolean allowed = (read && (path.equals("/client-home.html") ||
+                                        path.equals("/api/client/websites"))) ||
+                              ((read || method.equals("POST")) && path.equals("/api/profile")) ||
+                              (method.equals("POST") && path.equals("/api/auth/change-password"));
+            if (!allowed) {
+                if (read && (path.equals("/dashboard.html") || path.equals("/"))) {
+                    response.sendRedirect(request.getContextPath() + "/client-home.html");
+                } else {
+                    response.sendError(403);
+                }
+                return;
+            }
+        } else if (!admin) {
+            response.sendError(403);
+            return;
+        } else if (path.equals("/client-home.html")) {
+            response.sendRedirect(request.getContextPath() + "/dashboard.html");
             return;
         }
 

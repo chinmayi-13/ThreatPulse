@@ -48,13 +48,13 @@
       </div>
     </div>
 
-    <div class="login-title">Analyst sign-in</div>
-    <div class="login-sub">Sign in to your analyst account.</div>
+    <div class="login-title">Sign in</div>
+    <div class="login-sub">Sign in to your ThreatPulse account.</div>
 
-    <div class="error-msg" id="errorMsg">Incorrect analyst ID or password. Try again.</div>
+    <div class="error-msg" id="errorMsg">Incorrect username or password. Try again.</div>
 
     <div class="field">
-      <label for="analystId">Analyst ID</label>
+      <label for="analystId">Username</label>
       <input class="input" id="analystId" name="analystId" placeholder="j.alvarez" autocomplete="username" required>
     </div>
     <div class="field">
@@ -64,6 +64,7 @@
 
     <button class="btn btn-primary" type="submit" style="width:100%; margin-top:6px;" id="submitBtn">Sign in</button>
 
+    <div class="login-foot">New client? <a href="client-register.html">Create an account</a></div>
     <div class="login-foot">Test access only. Use test credentials.</div>
   </form>
 
@@ -80,7 +81,7 @@
     const pw = document.getElementById('password').value;
 
     if (!id || !pw) {
-      errorMsg.textContent = 'Enter both an analyst ID and password.';
+      errorMsg.textContent = 'Enter both a username and password.';
       errorMsg.style.display = 'block';
       return;
     }
@@ -94,13 +95,14 @@
         body: new URLSearchParams({ username: id, password: pw })
       });
       if (!response.ok) {
-        throw new Error(response.status === 401 ? 'Incorrect analyst ID or password.' :
+        throw new Error(response.status === 401 ? 'Incorrect username or password.' :
           'Unable to sign in. Check your details or server connection.');
       }
       sessionStorage.setItem('threatpulse_analyst', await response.text());
       localStorage.removeItem('threatpulse_display_name');
       localStorage.removeItem('threatpulse_role');
-      window.location.replace('dashboard.html');
+      window.location.replace(response.headers.get('X-ThreatPulse-Role') === 'Client'
+        ? 'client-home.html' : 'dashboard.html');
     } catch (error) {
       errorMsg.textContent = error.message;
       errorMsg.style.display = 'block';
