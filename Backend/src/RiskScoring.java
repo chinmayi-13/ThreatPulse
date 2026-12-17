@@ -1,4 +1,4 @@
-// ThreatPulse risk policy v1: heuristic review priority, not attack probability.
+// ThreatPulse risk policy v2: heuristic review priority, not attack probability.
 public final class RiskScoring {
     private RiskScoring() {}
 
@@ -10,6 +10,19 @@ public final class RiskScoring {
 
     public static Result flooding() {
         return result(75, "Request flooding rule matched: 75 base points.");
+    }
+
+    // A particularly dense observed burst raises priority; never a probability.
+    public static Result bruteForce(int count, long seconds) {
+        if (count >= 10 && seconds <= 10)
+            return result(90, "Brute-force rule matched: 70 base points. At least 10 failures within 10 seconds: +20.");
+        return bruteForce();
+    }
+
+    public static Result flooding(int count, long seconds) {
+        if (count >= 100 && seconds <= 5)
+            return result(90, "Request flooding rule matched: 75 base points. At least 100 requests within 5 seconds: +15.");
+        return flooding();
     }
 
     public static Result payload(boolean bothIndicators) {
@@ -43,7 +56,7 @@ public final class RiskScoring {
     }
 
     private static Result result(int score, String reason) {
-        return new Result(score, severity(score), "Risk policy v1: " + reason
+        return new Result(score, severity(score), "Risk policy v2: " + reason
             + " Total " + score + "/100 (" + severity(score) + "). Heuristic review priority, not attack probability.");
     }
 }

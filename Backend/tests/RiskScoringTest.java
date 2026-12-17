@@ -22,6 +22,11 @@ public class RiskScoringTest {
         check(RiskScoring.severity(90).equals("critical") && RiskScoring.severity(100).equals("critical"));
         try { RiskScoring.anomaly(0, Double.NaN); throw new AssertionError("Expected rejection"); }
         catch (IllegalArgumentException expected) { checks++; }
+        check(RiskScoring.bruteForce(10, 10).score() == 90);
+        check(RiskScoring.bruteForce(9, 1).score() == 70);
+        check(RiskScoring.bruteForce(10, 11).score() == 70);
+        check(RiskScoring.flooding(100, 5).severity().equals("critical"));
+        check(RiskScoring.flooding(100, 6).score() == 75);
         System.out.println("RiskScoring: " + checks + " checks passed.");
     }
 }

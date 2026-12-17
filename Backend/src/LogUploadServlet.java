@@ -37,14 +37,39 @@ public class LogUploadServlet extends HttpServlet {
                 throw new IllegalArgumentException("Invalid website or file");
             }
 
+            byte[] bytes;
+            try (InputStream in = file.getInputStream()) {
+                bytes = in.readNBytes(2097153);
+            }
+            if (bytes.length == 0 || bytes.length > 2097152) {
+                throw new IllegalArgumentException("Invalid file size");
+            }
+            String fingerprint = CsvImportUtil.fingerprint(bytes);
+
             try (Connection con = DBConnection.getConnection()) {
 
                 con.setAutoCommit(false);
 
                 try (BufferedReader reader = new BufferedReader(
                          new InputStreamReader(
-                             file.getInputStream(), StandardCharsets.UTF_8));
+                             new ByteArrayInputStream(bytes), StandardCharsets.UTF_8.newDecoder()));
                      PreparedStatement ps = con.prepareStatement(query)) {
+
+                    // Reserve the exact file hash in the same transaction as its logs.
+                    // The unique key also prevents concurrent duplicate imports.
+                    try (PreparedStatement receipt = con.prepareStatement(
+                            "INSERT INTO csv_imports (website_id, file_sha256) "
+                            + "SELECT website_id, ? FROM websites WHERE website_id=?")) {
+                        receipt.setString(1, fingerprint);
+                        receipt.setInt(2, websiteId);
+                        if (receipt.executeUpdate() != 1) throw new IllegalArgumentException("Unknown website");
+                    } catch (SQLIntegrityConstraintViolationException e) {
+                        if (e.getErrorCode() != 1062) throw e;
+                        con.rollback();
+                        response.setStatus(409);
+                        response.getWriter().println("This CSV file was already imported for this website.");
+                        return;
+                    }
 
                     String header = reader.readLine();
 
@@ -59,21 +84,8 @@ public class LogUploadServlet extends HttpServlet {
 
                         if (line.isBlank()) continue;
 
-                        String[] data = line.split(",", -1);
-
-                        if (data.length != 6 || line.contains("\"")) {
-                            throw new IllegalArgumentException("Invalid CSV row");
-                        }
-
+                        String[] data = CsvImportUtil.parseRow(line);
                         int status = Integer.parseInt(data[4]);
-
-                        if (status < 100 || status > 599 ||
-                            data[1].isBlank() || data[1].length() > 45 ||
-                            data[2].length() > 100 ||
-                            data[3].isBlank() || data[3].length() > 255 ||
-                            data[5].length() > 500) {
-                            throw new IllegalArgumentException("Invalid log data");
-                        }
 
                         Timestamp time = Timestamp.valueOf(
                             LocalDateTime.parse(data[0].replace(' ', 'T'))
@@ -107,7 +119,7 @@ public class LogUploadServlet extends HttpServlet {
             response.setStatus(201);
             response.getWriter().println(count + " logs imported successfully.");
 
-        } catch (IllegalArgumentException | DateTimeParseException e) {
+        } catch (IllegalArgumentException | DateTimeParseException | java.nio.charset.CharacterCodingException e) {
 
             response.setStatus(400);
             response.getWriter().println("Invalid CSV data or website ID.");

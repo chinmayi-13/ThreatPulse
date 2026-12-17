@@ -29,9 +29,7 @@ Only newly recorded high-risk brute-force or flooding rule findings, on an expli
 site, when the Settings switch is enabled. The trigger must be an authenticated ingested event
 (not CSV) in the preceding 120 seconds, and the threshold must be supported by live events in
 its matched window. Loopback, unspecified, multicast and link-local source addresses are excluded.
-ML and payload findings are review-only. The existing site/IP uniqueness is respected: any
-existing block row prevents another request for that pair, even if cancelled or expired. This
-conservative policy needs lifecycle/history improvements before deployment. Request creation
+ML and payload findings are review-only. Migration 005 permits one unresolved request per site/IP; cancelled, confirmed expired and confirmed unblocked requests remain in history without reserving the slot. A new qualifying incident is still required for automatic reblocking. Request creation
 failures are logged and normally do not roll back detection. This is not a validated security policy.
 
 ## Later enforcement integration (not yet implemented)

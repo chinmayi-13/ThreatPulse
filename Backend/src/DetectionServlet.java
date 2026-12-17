@@ -80,7 +80,7 @@ public class DetectionServlet extends HttpServlet {
                                     if (saveIncident(con, match, threshold, window)) {
                                         created++;
                                         if (ResponseQueue.request(con, autoBlock, blockDuration, match,
-                                                threshold, "brute_force", RiskScoring.bruteForce().score())) queued++;
+                                                threshold, "brute_force", RiskScoring.bruteForce(match.count(), match.seconds()).score())) queued++;
                                     } else existing++;
                                 }
                             }
@@ -96,10 +96,10 @@ public class DetectionServlet extends HttpServlet {
                                     + RuleEngine.FLOOD_WINDOW_SECONDS + " seconds. Evidence time: "
                                     + flood.firstInWindow().time() + " to " + attempt.time()
                                     + ". Review required.";
-                                if (saveNewIncident(con, attempt, "dos_flood", RiskScoring.flooding(), description, explanation)) {
+                                if (saveNewIncident(con, attempt, "dos_flood", RiskScoring.flooding(flood.count(), flood.seconds()), description, explanation)) {
                                     created++;
                                     if (ResponseQueue.request(con, autoBlock, blockDuration, flood,
-                                            RuleEngine.FLOOD_THRESHOLD, "dos_flood", RiskScoring.flooding().score())) queued++;
+                                            RuleEngine.FLOOD_THRESHOLD, "dos_flood", RiskScoring.flooding(flood.count(), flood.seconds()).score())) queued++;
                                 } else existing++;
                             }
 
@@ -151,7 +151,7 @@ public class DetectionServlet extends HttpServlet {
             + " attempts within " + window + " seconds. Evidence time: "
             + match.firstInWindow().time() + " to " + trigger.time()
             + ". Threshold reached at log ID " + trigger.logId() + ". Review required.";
-        RiskScoring.Result risk = RiskScoring.bruteForce();
+        RiskScoring.Result risk = RiskScoring.bruteForce(match.count(), match.seconds());
         String insert = "INSERT INTO incidents (website_id, threat_type, source_ip, username, "
             + "endpoint, severity, description, explanation, risk_score, status) "
             + "VALUES (?, 'brute_force', ?, ?, ?, ?, ?, ?, ?, 'open')";

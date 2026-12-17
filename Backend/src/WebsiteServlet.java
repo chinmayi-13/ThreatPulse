@@ -15,7 +15,7 @@ public class WebsiteServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        String query = "SELECT * FROM websites";
+        String query = "SELECT website_id, website_name, website_url, owner_user_id FROM websites";
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(query);
@@ -38,7 +38,8 @@ public class WebsiteServlet extends HttpServlet {
                     .append(",");
 
                 json.append("\"website_url\":")
-                    .append(jsonString(rs.getString("website_url")));
+                    .append(jsonString(rs.getString("website_url")))
+                    .append(",\"owner_user_id\":").append(rs.getObject("owner_user_id") == null ? "null" : Integer.toString(rs.getInt("owner_user_id")));
 
                 json.append("}");
             }

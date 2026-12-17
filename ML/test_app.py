@@ -43,6 +43,17 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(sum(int(row[3]) for row in rows), 122)
         self.assertEqual({row[0]: row[7] for row in rows}, {'2': '0', '4': '1'})
 
+    def test_large_complete_window(self):
+        w = dict(website_id=2, source_ip='192.0.2.100', window_start='2026-12-17T12:00:00Z',
+                 requests=6001, failed_logins=3001, unique_endpoints=2, error_rate=3001/6001)
+        response = self.client.post('/analyze-windows', json={'windows': [w]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()['results'][0]['requests'], 6001)
+        self.assertTrue(response.get_json()['results'][0]['anomalous'])
+        self.assertEqual(self.client.post('/analyze-windows', json={'windows': [w, w]}).status_code, 400)
+        self.assertEqual(self.client.post('/analyze-windows', json={'windows': [dict(w, failed_logins=6002)]}).status_code, 400)
+        self.assertEqual(self.client.post('/analyze-windows', json={'windows': [w]*251}).status_code, 400)
+
     def test_invalid_input(self):
         for data in ({}, {'logs': None}, {'logs': [None]},
                      {'logs': [dict(examples()[0], timestamp='2026-12-17T12:00:00')]},

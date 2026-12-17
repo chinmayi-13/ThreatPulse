@@ -76,7 +76,7 @@ public class BlockServlet extends HttpServlet {
                     if (ps.executeUpdate() == 1) reply(res, 201, "Pending request saved. Not yet enforced.");
                     else reply(res, 400, "Register the website and configure its ingestion key first.");
                 } catch (SQLIntegrityConstraintViolationException e) {
-                    reply(res, 409, "An entry already exists for this website and IP. Existing records are retained.");
+                    reply(res, 409, "An unresolved block request already exists for this website and IP.");
                 }
             } else reply(res, 400, "Unknown action.");
         } catch (IllegalArgumentException e) { reply(res, 400, "Invalid request fields."); }

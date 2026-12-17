@@ -1,5 +1,6 @@
 """Local-only HTTP interface for the ThreatPulse anomaly model."""
-from datetime import datetime
+from datetime import datetime, timezone
+from math import isfinite
 from ipaddress import ip_address
 
 from flask import Flask, Response, jsonify, request
@@ -51,6 +52,43 @@ def analyze_request():
         windows = aggregate_logs(validate_logs(body['logs']))
     except (ValueError, OverflowError) as error:
         return jsonify(error=str(error)), 400
+    return respond(windows)
+
+
+@app.post('/analyze-windows')
+def analyze_windows():
+    body = request.get_json(silent=True)
+    try:
+        raw = body['windows']
+        if not isinstance(raw, list) or len(raw) > 250:
+            raise ValueError()
+        windows, seen = [], set()
+        for w in raw:
+            site, ip, minute = w['website_id'], w['source_ip'], w['window_start']
+            if type(site) is not int or site <= 0 or not isinstance(ip, str) or '%' in ip:
+                raise ValueError()
+            ip_address(ip)  # validate, but preserve the database spelling of the IP
+            dt = datetime.fromisoformat(minute.replace('Z', '+00:00'))
+            if dt.tzinfo is None or dt.second or dt.microsecond:
+                raise ValueError()
+            minute = dt.astimezone(timezone.utc).isoformat()
+            n, failed, unique, rate = (w[k] for k in ('requests', 'failed_logins', 'unique_endpoints', 'error_rate'))
+            if (any(type(v) is not int for v in (n, failed, unique)) or not 1 <= n <= 2147483647
+                    or not 0 <= failed <= n or not 1 <= unique <= n or type(rate) not in (int, float)
+                    or not isfinite(rate) or not 0 <= rate <= 1):
+                raise ValueError()
+            key = (site, ip, minute)
+            if key in seen:
+                raise ValueError()
+            seen.add(key)
+            windows.append(dict(website_id=site, source_ip=ip, window_start=minute, requests=n,
+                                failed_logins=failed, unique_endpoints=unique, error_rate=rate))
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return jsonify(error='Invalid feature windows (maximum 250)'), 400
+    return respond(windows)
+
+
+def respond(windows):
     results = analyze(MODEL, windows)
     if request.headers.get('Accept') == 'text/tab-separated-values':
         # Fixed numeric fields and validated IP/time; no user-entered text fields.

@@ -82,17 +82,17 @@
       <div class="panel stat-card">
         <div class="stat-label">Incidents resolved</div>
         <div class="stat-value" id="statResolvedAll">—</div>
-        <div class="stat-delta" style="color:var(--text-faint)">Sample records</div>
+        <div class="stat-delta" style="color:var(--text-faint)">All resolved incidents (team-wide)</div>
       </div>
       <div class="panel stat-card">
-        <div class="stat-label">Avg. response time</div>
-        <div class="stat-value">—</div>
-        <div class="stat-delta" style="color:var(--text-faint)">No response history</div>
+        <div class="stat-label">Avg. resolution time</div>
+        <div class="stat-value" id="statResolutionTime">—</div>
+        <div class="stat-delta" style="color:var(--text-faint)">Detection to resolution (team-wide)</div>
       </div>
       <div class="panel stat-card">
         <div class="stat-label">Reports generated</div>
         <div class="stat-value">—</div>
-        <div class="stat-delta" style="color:var(--text-faint)">No recorded total</div>
+        <div class="stat-delta" style="color:var(--text-faint)">Not tracked yet</div>
       </div>
     </div>
 
@@ -115,6 +115,10 @@
 
   function paintProfile(profile) {
     paintServerIdentity(profile);
+    document.getElementById('statResolvedAll').textContent = profile.resolvedCount ?? '—';
+    const seconds = profile.averageResolutionSeconds;
+    document.getElementById('statResolutionTime').textContent = seconds == null ? '—' :
+      (seconds < 60 ? seconds + ' sec' : (seconds / 60).toFixed(1) + ' min');
     nameInput.value = profile.displayName;
     document.getElementById('editRole').value = profile.role;
     document.getElementById('profileName').textContent = profile.displayName;
@@ -154,7 +158,6 @@
     }
   });
 
-  document.getElementById('statResolvedAll').textContent = getIncidents().filter(i => i.status === 'resolved').length;
   loadProfile();
 </script>
 </body>

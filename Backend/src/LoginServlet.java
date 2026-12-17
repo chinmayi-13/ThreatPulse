@@ -5,6 +5,7 @@ import jakarta.servlet.http.*;
 
 @WebServlet("/api/auth/login")
 public class LoginServlet extends HttpServlet {
+    private static final LoginRateLimiter LIMITER = new LoginRateLimiter(10, 60_000, 4096);
 
     @Override
     protected void doPost(HttpServletRequest request,
@@ -19,6 +20,14 @@ public class LoginServlet extends HttpServlet {
             password == null || password.isEmpty() || password.length() > 1024) {
             response.setStatus(400);
             response.getWriter().print("Enter valid login details.");
+            return;
+        }
+
+        // Use the socket peer, not an untrusted X-Forwarded-For header.
+        if (!LIMITER.allow(request.getRemoteAddr(), System.nanoTime() / 1_000_000L)) {
+            response.setStatus(429);
+            response.setHeader("Retry-After", "60");
+            response.getWriter().print("Too many sign-in attempts. Try again in a minute.");
             return;
         }
 

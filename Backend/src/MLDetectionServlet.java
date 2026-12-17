@@ -14,7 +14,7 @@ import jakarta.servlet.http.*;
 
 @WebServlet("/api/detection/ml")
 public class MLDetectionServlet extends HttpServlet {
-    private static final int MAX_LOGS = 5000;
+    private static final int BATCH_WINDOWS = 250;
     private static final int MIN_WINDOW_REQUESTS = 5;
     private static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(3)).build();
@@ -48,95 +48,95 @@ public class MLDetectionServlet extends HttpServlet {
 
     // Shared by manual and scheduled detection.
     static DetectionResult runDetection(int website) {
-        // Take a bounded snapshot of all completed minute windows, not the latest N rows.
-        // MySQL TIMESTAMP -> Unix seconds avoids guessing the server timezone.
+        // Read in group order so even a single minute with >5000 logs remains intact.
         String sql = "SELECT website_id, source_ip, endpoint, status_code, "
             + "UNIX_TIMESTAMP(log_time) AS epoch FROM security_logs "
             + "WHERE website_id IS NOT NULL AND log_time < FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP()/60)*60) "
-            + "AND (? = 0 OR website_id = ?) ORDER BY log_id LIMIT 5001";
-        StringBuilder body = new StringBuilder("{\"logs\":[");
-        int count = 0;
-        Set<Integer> websites = new HashSet<>();
+            + "AND (? = 0 OR website_id = ?) ORDER BY website_id, BINARY source_ip, log_time, log_id";
+        List<ActivityWindow> batch = new ArrayList<>();
+        Totals totals = new Totals();
+        ActivityWindow current = null;
         try (Connection con = DBConnection.getConnection(); PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, website); ps.setInt(2, website);
+            // Connector/J streaming mode: do not buffer all raw logs in Java.
+            ps.setFetchSize(Integer.MIN_VALUE);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    if (++count > MAX_LOGS) {
-                        return new DetectionResult(413, "ML limit is 5000 logs. Select a website with fewer logs.");
+                    int site = rs.getInt("website_id"); String ip = rs.getString("source_ip");
+                    long epoch = rs.getLong("epoch");
+                    if (current == null || !current.matches(site, ip, epoch)) {
+                        if (current != null && current.requests > 0) batch.add(current);
+                        current = null;
+                        if (batch.size() == BATCH_WINDOWS) { analyzeBatch(batch, totals); batch.clear(); }
+                        try { current = new ActivityWindow(site, ip, epoch); }
+                        catch (IllegalArgumentException e) { totals.invalid++; continue; }
                     }
-                    int id = rs.getInt("website_id");
-                    String endpoint = rs.getString("endpoint");
-                    String ip = rs.getString("source_ip");
-                    int status = rs.getInt("status_code");
-                    if (id <= 0 || ip == null || ip.isBlank() || endpoint == null || endpoint.isBlank()
-                            || status < 100 || status > 599) {
-                        return new DetectionResult(422, "ML requires valid IP, endpoint and HTTP status in every selected log.");
-                    }
-                    websites.add(id);
-                    // Do not send query strings, request bodies, usernames or credentials.
-                    endpoint = endpoint.split("\\?", 2)[0];
-                    if (endpoint.isBlank()) {
-                        return new DetectionResult(422, "ML requires a nonempty endpoint path.");
-                    }
-                    if (count > 1) body.append(',');
-                    body.append("{\"website_id\":").append(id)
-                        .append(",\"source_ip\":").append(IncidentServlet.quote(ip))
-                        .append(",\"endpoint\":").append(IncidentServlet.quote(endpoint))
-                        .append(",\"status_code\":").append(status)
-                        .append(",\"timestamp\":").append(IncidentServlet.quote(
-                            Instant.ofEpochSecond(rs.getLong("epoch")).toString())).append('}');
+                    try { current.add(rs.getString("endpoint"), rs.getInt("status_code")); }
+                    catch (IllegalArgumentException e) { totals.invalid++; }
                 }
             }
-        } catch (SQLException e) {
-            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML log selection failed", e); return new DetectionResult(500, "ML could not read stored logs.");
-        }
-        if (count == 0) { return new DetectionResult(200, "ML: no logs in completed minute windows."); }
-        body.append("]}");
-        List<Window> windows;
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:5001/analyze"))
-                .timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json")
-                .header("Accept", "text/tab-separated-values")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
-            HttpResponse<String> result = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-            if (result.statusCode() != 200 || !result.headers().firstValue("Content-Type")
-                    .orElse("").startsWith("text/tab-separated-values")) {
-                return new DetectionResult(502, "ML service rejected the logs or is an older version. Check Flask terminal.");
-            }
-            windows = parseWindows(result.body(), websites, count);
+            if (current != null && current.requests > 0) batch.add(current);
+            if (!batch.isEmpty()) analyzeBatch(batch, totals);
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt(); return new DetectionResult(503, "ML analysis interrupted.");
-        } catch (IOException | RuntimeException e) {
-            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML service unavailable or invalid response", e);
-            return new DetectionResult(503, "ML service unavailable or invalid response. Start the updated Flask service.");
+            Thread.currentThread().interrupt(); return new DetectionResult(503, "ML analysis interrupted; completed batches retained.");
+        } catch (SQLException | IOException | RuntimeException e) {
+            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML analysis failed", e);
+            return new DetectionResult(503, "ML batch failed; completed batches retained. Check Flask and Tomcat logs.");
+        }
+        return new DetectionResult(200, "ML: " + totals.logs + " logs, " + totals.windows + " windows, " + totals.anomalies
+            + " anomalies. New incidents: " + totals.created + ". Already recorded: " + totals.existing
+            + ". Low-volume anomalous windows skipped: " + totals.skipped + ". Invalid logs skipped: " + totals.invalid
+            + ". Batches: " + totals.batches + ". Synthetic baseline; review required.");
+    }
+
+    private static final class Totals {
+        long logs, windows, anomalies, created, existing, skipped, invalid, batches;
+    }
+
+    private static void analyzeBatch(List<ActivityWindow> batch, Totals totals)
+            throws IOException, InterruptedException, SQLException {
+        StringJoiner json = new StringJoiner(",", "{\"windows\":[", "]}");
+        Set<Integer> websites = new HashSet<>();
+        Map<String, ActivityWindow> expected = new HashMap<>();
+        int count = 0;
+        for (ActivityWindow w : batch) {
+            json.add(w.json()); websites.add(w.website); count = Math.addExact(count, w.requests);
+            expected.put(w.website + "|" + w.ip + "|" + Instant.ofEpochSecond(w.minute), w);
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:5001/analyze-windows"))
+            .timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json")
+            .header("Accept", "text/tab-separated-values")
+            .POST(HttpRequest.BodyPublishers.ofString(json.toString())).build();
+        HttpResponse<String> result = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+        if (result.statusCode() != 200 || !result.headers().firstValue("Content-Type")
+                .orElse("").startsWith("text/tab-separated-values")) throw new IOException("ML service rejected feature windows");
+        List<Window> windows = parseWindows(result.body(), websites, count);
+        if (windows.size() != expected.size()) throw new IOException("ML response window count mismatch");
+        for (Window w : windows) {
+            ActivityWindow original = expected.get(w.website() + "|" + w.ip() + "|" + w.minute());
+            if (original == null || original.requests != w.requests() || original.failed != w.failed()
+                    || original.endpoints() != w.endpoints() || Math.abs(original.errorRate() - w.errorRate()) > 1e-9)
+                throw new IOException("ML response features mismatch");
         }
         int anomalies = 0, created = 0, existing = 0, skipped = 0;
         try (Connection con = DBConnection.getConnection()) {
             con.setAutoCommit(false);
             try {
-                // Same lock as the rule detector, so repeated/concurrent runs do not duplicate incidents.
                 try (PreparedStatement lock = con.prepareStatement(
-                        "SELECT settings_id FROM settings WHERE settings_id = 1 FOR UPDATE");
-                     ResultSet rs = lock.executeQuery()) {
+                        "SELECT settings_id FROM settings WHERE settings_id = 1 FOR UPDATE"); ResultSet rs = lock.executeQuery()) {
                     if (!rs.next()) throw new SQLException("Detection settings missing");
                 }
-                for (Window window : windows) {
-                    if (!window.anomalous()) continue;
-                    if (window.requests() < MIN_WINDOW_REQUESTS) { skipped++; continue; }
+                for (Window w : windows) {
+                    if (!w.anomalous()) continue;
+                    if (w.requests() < MIN_WINDOW_REQUESTS) { skipped++; continue; }
                     anomalies++;
-                    if (save(con, window)) created++; else existing++;
+                    if (save(con, w)) created++; else existing++;
                 }
                 con.commit();
-            } catch (SQLException | RuntimeException e) {
-                con.rollback(); throw e;
-            }
-        } catch (SQLException | RuntimeException e) {
-            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML incident storage failed", e); return new DetectionResult(500, "ML could not save incidents.");
+            } catch (SQLException | RuntimeException e) { con.rollback(); throw e; }
         }
-        return new DetectionResult(200, "ML: " + count + " logs, " + windows.size() + " windows, " + anomalies
-            + " anomalies. New incidents: " + created + ". Already recorded: " + existing
-            + ". Low-volume anomalous windows skipped: " + skipped
-            + " (minimum " + MIN_WINDOW_REQUESTS + " requests). Synthetic baseline; review required.");
+        totals.logs += count; totals.windows += windows.size(); totals.anomalies += anomalies;
+        totals.created += created; totals.existing += existing; totals.skipped += skipped; totals.batches++;
     }
 
     // Flask returns a small, fixed-column machine-readable table for Java.
@@ -172,7 +172,7 @@ public class MLDetectionServlet extends HttpServlet {
     private static boolean save(Connection con, Window w) throws SQLException {
         String description = "Behavioral anomaly. UTC window: " + w.minute();
         try (PreparedStatement ps = con.prepareStatement("SELECT incident_id FROM incidents WHERE website_id = ? "
-                + "AND source_ip = ? AND threat_type = 'anomaly' AND description = ? LIMIT 1 FOR UPDATE")) {
+                + "AND INET6_ATON(source_ip) = INET6_ATON(?) AND threat_type = 'anomaly' AND description = ? LIMIT 1 FOR UPDATE")) {
             ps.setInt(1, w.website()); ps.setString(2, w.ip()); ps.setString(3, description);
             try (ResultSet rs = ps.executeQuery()) { if (rs.next()) return false; }
         }

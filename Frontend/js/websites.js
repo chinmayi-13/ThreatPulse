@@ -48,6 +48,9 @@ async function renderWebsites() {
         }
 
         const websites = await response.json();
+        const clientsResponse = await fetch('api/website-owners', {cache: 'no-store'});
+        if (!clientsResponse.ok) throw new Error('Unable to retrieve clients.');
+        const clients = await clientsResponse.json();
 
         body.replaceChildren();
 
@@ -57,7 +60,7 @@ async function renderWebsites() {
         if (websites.length === 0) {
 
             body.innerHTML =
-                '<tr><td colspan="4">No websites registered.</td></tr>';
+                '<tr><td colspan="5">No websites registered.</td></tr>';
 
             return;
         }
@@ -70,6 +73,30 @@ async function renderWebsites() {
             row.insertCell().textContent = website.website_url;
             row.insertCell().textContent = 'Awaiting connection';
 
+            const ownerCell = row.insertCell();
+            const owner = document.createElement('select');
+            owner.className = 'input';
+            owner.setAttribute('aria-label', 'Client owner for ' + website.website_name);
+            owner.add(new Option('Unassigned', '0'));
+            clients.forEach(client => owner.add(new Option(client.display_name + ' (' + client.username + ')', String(client.user_id))));
+            const previous = String(website.owner_user_id || 0);
+            if (![...owner.options].some(option => option.value === previous)) owner.add(new Option('Current owner unavailable', previous));
+            owner.value = previous;
+            const saveOwner = document.createElement('button');
+            saveOwner.type = 'button'; saveOwner.className = 'btn btn-ghost btn-sm';
+            saveOwner.textContent = 'Assign'; saveOwner.disabled = true;
+            owner.onchange = () => { saveOwner.disabled = owner.value === previous; };
+            saveOwner.onclick = async () => {
+                if (!confirm('Change ownership? The selected client may receive access to this website and its historical security records. Verify authorization first.')) return;
+                saveOwner.disabled = true;
+                try {
+                    const result = await tpRequest('api/website-owners', {method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest'}, body: new URLSearchParams({
+                        website_id: website.website_id, owner_user_id: owner.value, previous_owner_id: previous
+                    })});
+                    await renderWebsites(); showMessage('websiteMessage', await result.text());
+                } catch (error) { showMessage('websiteMessage', error.message, true); saveOwner.disabled = false; }
+            };
+            ownerCell.append(owner, saveOwner);
             const actions = row.insertCell();
 
             const editButton = document.createElement('button');

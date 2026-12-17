@@ -21,9 +21,25 @@ public class ProfileServlet extends HttpServlet {
                     response.sendError(401);
                     return;
                 }
-                response.getWriter().print("{\"username\":" + jsonString(rs.getString("username"))
+                String role = rs.getString("role");
+                String result = "{\"username\":" + jsonString(rs.getString("username"))
                     + ",\"displayName\":" + jsonString(rs.getString("display_name"))
-                    + ",\"role\":" + jsonString(rs.getString("role")) + "}");
+                    + ",\"role\":" + jsonString(role);
+                // Team-wide statistics are never returned to clients.
+                if ("Admin".equalsIgnoreCase(role) && "Admin".equalsIgnoreCase(
+                        String.valueOf(request.getSession(false).getAttribute("role")))) {
+                    try (PreparedStatement stats = con.prepareStatement(
+                            "SELECT COUNT(*), AVG(CASE WHEN resolved_at >= detected_at "
+                            + "THEN TIMESTAMPDIFF(SECOND, detected_at, resolved_at) END) "
+                            + "FROM incidents WHERE status='resolved'");
+                         ResultSet totals = stats.executeQuery()) {
+                        totals.next();
+                        result += ",\"resolvedCount\":" + totals.getLong(1);
+                        long seconds = totals.getLong(2);
+                        result += ",\"averageResolutionSeconds\":" + (totals.wasNull() ? "null" : Long.toString(seconds));
+                    }
+                }
+                response.getWriter().print(result + "}");
             }
         } catch (SQLException e) {
             log("Profile retrieval failed", e);

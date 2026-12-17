@@ -37,8 +37,7 @@ paths, not query strings or credentials. The response includes all scored
 windows, counts and an explicit synthetic baseline label. No database writes
 or blocking occur. Run `python -m unittest discover -s ML -v` for all tests.
 Do not expose the development server publicly. A deployed integration needs
-service authentication and production server configuration. Java integration
-and complete, non-overlapping window selection are still pending.
+service authentication and production server configuration. Java integration is implemented for local testing; production service authentication remains pending.
 
 ## Java integration (local prototype)
 
@@ -46,18 +45,17 @@ Restart Flask after applying the integration patch and redeploy Tomcat. Admin
 Live Logs > Run detection runs the existing rules first, then the ML API.
 The local Flask service uses JSON input and supports a fixed-column TSV
 response when Java requests it. The JSON response remains the default.
-The servlet analyzes all selected stored logs in completed UTC minute windows,
-up to 5000 records; it refuses larger selections instead of silently splitting
-windows. Import the sample `SampleData/threatpulse_ml_test_logs.csv` once for
+The servlet analyzes all selected stored logs in completed UTC minute windows, using batches of complete feature windows. Import the sample `SampleData/threatpulse_ml_test_logs.csv` once for
 controlled normal and anomalous windows. It uses reserved test IPs and sends
 no traffic to websites. Choose the website used for the upload. The normal
 example is 192.0.2.90 and the unusual example is 192.0.2.91 (25 requests, 80%
 errors). Existing data can produce additional anomalies. Repeating detection
 without importing more data should not create duplicate ML incidents for the
 same website/IP/window. Earlier findings are retained, even if late logs
-change the window. A medium severity is provisional, risk_score stays NULL,
-and no ML finding triggers blocking. The explanation contains window-level
+change the window. ML risk scores are heuristic review priorities, and no ML finding triggers blocking. The explanation contains window-level
 features and score, not a claim of feature attribution or a single evidence
-request. Full-window evidence links, real baseline, larger data processing,
-late-arrival handling and service authentication are later work. Rules remain
+request. Matching evidence is reconstructed from stored logs; a real baseline, late-arrival revisions and service authentication remain later work. Rules remain
 available when Flask is stopped. No schema changes are needed.
+
+### Batched feature interface
+Java now sends up to 250 complete UTC minute feature windows to `/analyze-windows` rather than raw logs. One minute may contain more than 5,000 requests; the raw `/analyze` endpoint retains its per-request cap for legacy callers. No raw endpoints or usernames are sent by the new Java path. Scheduled runs skip unchanged completed input; manual runs reanalyze. Historical anomaly records remain deduplicated by website, IP and minute.

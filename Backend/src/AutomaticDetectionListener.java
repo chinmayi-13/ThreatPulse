@@ -21,9 +21,8 @@ public class AutomaticDetectionListener implements ServletContextListener {
             return thread;
         });
         event.getServletContext().log("Automatic detection enabled: 30-second fixed delay.");
-        worker.scheduleWithFixedDelay(() -> DetectionCycle.run(
-            () -> DetectionServlet.runDetection(0),
-            () -> MLDetectionServlet.runDetection(0),
+        ScheduledDetection scheduler = new ScheduledDetection();
+        worker.scheduleWithFixedDelay(() -> scheduler.run(
             message -> event.getServletContext().log("Automatic detection | " + message)
         ), 10, 30, TimeUnit.SECONDS);
     }

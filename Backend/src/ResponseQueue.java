@@ -55,9 +55,9 @@ final class ResponseQueue {
         }
         if (count < threshold) return false;
         // The settings-row lock held by the rule detector serializes these decisions.
-        // Never overwrite an existing request, even if it was cancelled or expired.
+        // Keep terminal history; only unresolved requests reserve the unique slot.
         try (PreparedStatement ps = con.prepareStatement("SELECT block_id FROM blocked_ips "
-                + "WHERE website_id = ? AND ip_address = ? LIMIT 1 FOR UPDATE")) {
+                + "WHERE website_id = ? AND ip_address = ? AND open_slot = 1 LIMIT 1 FOR UPDATE")) {
             ps.setInt(1, trigger.websiteId()); ps.setString(2, trigger.ip());
             try (ResultSet rs = ps.executeQuery()) { if (rs.next()) return false; }
         }

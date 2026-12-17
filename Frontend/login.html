@@ -96,6 +96,7 @@
       });
       if (!response.ok) {
         throw new Error(response.status === 401 ? 'Incorrect username or password.' :
+          response.status === 429 ? 'Too many sign-in attempts. Try again in a minute.' :
           'Unable to sign in. Check your details or server connection.');
       }
       sessionStorage.setItem('threatpulse_analyst', await response.text());
