@@ -41,21 +41,21 @@
   </aside>
 
   <main class="main">
-    <div class="topbar"><div><h1 class="page-title">Blocked IPs</h1><div class="page-sub">Manage IP restriction requests for registered websites.</div></div><button class="btn btn-primary" id="addBlock">Add block</button></div>
+    <div class="topbar"><div><h1 class="page-title">Blocked IPs</h1><div class="page-sub">Review and manage IP restriction requests for registered websites.</div></div><button class="btn btn-primary" id="addBlock">Request block</button></div>
     <section class="panel section-space" id="blockEditor" hidden>
-      <h2 class="panel-title" id="blockTitle">Add block</h2>
+      <h2 class="panel-title" id="blockTitle">Request block</h2>
       <form id="blockForm">
         <div class="form-grid">
           <div class="field"><label for="blockWebsite">Website</label><select class="input" id="blockWebsite" required></select></div>
-          <div class="field"><label for="blockIp">Source IPv4 address</label><input class="input" id="blockIp" required maxlength="15" placeholder="192.0.2.45"></div>
+          <div class="field"><label for="blockIp">Source IP address (IPv4 or IPv6)</label><input class="input" id="blockIp" required maxlength="45" placeholder="192.0.2.45"></div>
           <div class="field"><label for="blockReason">Reason</label><input class="input" id="blockReason" required maxlength="150" placeholder="Repeated failed logins"></div>
-          <div class="field"><label for="blockDuration">Duration from now (minutes)</label><input class="input" id="blockDuration" type="number" min="1" max="1440" step="1" required></div>
+          <div class="field"><label for="blockDuration">Duration after enforcement (minutes)</label><input class="input" id="blockDuration" type="number" min="1" max="1440" step="1" required></div>
         </div>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">Save block entry</button><button class="btn btn-ghost" type="button" id="cancelBlock">Cancel</button></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save pending request</button><button class="btn btn-ghost" type="button" id="cancelBlock">Cancel</button></div>
         <p class="form-message" id="blockError" role="alert"></p>
       </form>
     </section>
-    <section class="panel"><h2 class="panel-title">Blocklist entries</h2><div class="table-wrap"><table class="data"><thead><tr><th>Website</th><th>Source IP</th><th>Reason</th><th>Expires at</th><th>Status</th><th>Actions</th></tr></thead><tbody id="blockRows"></tbody></table></div><p class="form-message" id="blockMessage" role="status"></p></section>
+    <section class="panel"><h2 class="panel-title">Blocklist entries</h2><p>Pending requests are not enforced. The connected website must confirm enforcement before a block becomes active.</p><div class="form-actions"><button class="btn btn-ghost" type="button" id="refreshBlocks">Refresh</button></div><div class="table-wrap"><table class="data"><thead><tr><th>Website</th><th>Source IP</th><th>Reason</th><th>Duration</th><th>Expires at</th><th>Status</th><th>Actions</th></tr></thead><tbody id="blockRows"></tbody></table></div><p class="form-message" id="blockMessage" role="status"></p></section>
   </main>
 </div>
 <script src="js/common.js"></script>

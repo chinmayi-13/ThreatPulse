@@ -6,15 +6,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dashboard · ThreatPulse</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="js/chart.umd.min.js"></script>
 <style>
   .stat-row { grid-template-columns: repeat(4, 1fr); }
   @media (max-width: 900px) { .stat-row { grid-template-columns: repeat(2, 1fr); } }
   .stat-card { display: flex; flex-direction: column; }
   .stat-icon-row { display:flex; align-items:center; justify-content:space-between; margin-bottom: 10px;}
 
-  .charts-row { grid-template-columns: 1.3fr 1fr; }
-  @media (max-width: 980px) { .charts-row { grid-template-columns: 1fr; } }
+  .charts-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  @media (max-width: 980px) { .charts-row { grid-template-columns: minmax(0, 1fr); } }
+  .charts-row > .panel { min-width: 0; }
+  .dashboard-chart {
+    position: relative;
+    width: 100%;
+    height: 270px;
+    min-width: 0;
+    margin: 10px 0;
+  }
+  .dashboard-chart--severity { max-width: 340px; margin-inline: auto; }
+  @media (max-width: 600px) {
+    .dashboard-chart { height: 230px; }
+  }
+  .dashboard-chart[hidden] { display: none; }
 
   .summary-panel { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
   .summary-icon {
@@ -78,43 +91,46 @@
     <div class="topbar">
       <div>
         <h1 class="page-title">Dashboard</h1>
-        <div class="page-sub">Overview of incidents and detection activity. <span class="small-note">Sample records</span></div>
+        <div class="page-sub">Overview of incidents and detection activity. <span class="small-note" id="dashboardMessage" role="status">Loading records…</span></div>
       </div>
       <a class="btn btn-primary" href="upload.html">Upload logs</a>
     </div>
 
-    <div class="panel section-space connection-summary"><div><strong>Website monitoring</strong><div class="page-sub" id="connectionSummary"></div></div><a class="btn btn-ghost btn-sm" href="connected-websites.html">Manage websites</a></div>
+    <div class="panel section-space connection-summary"><div><strong>Website monitoring</strong><div class="page-sub" id="connectionSummary">Loading…</div></div><a class="btn btn-ghost btn-sm" href="connected-websites.html">Manage websites</a></div>
     <div class="grid stat-row" style="margin-bottom:16px;">
       <div class="panel stat-card">
-        <div class="stat-icon-row"><div class="stat-label">Logs analyzed</div></div>
+        <div class="stat-icon-row"><div class="stat-label">Logs received</div></div>
         <div class="stat-value" id="statLogs">—</div>
-        <div class="stat-delta" style="color:var(--text-faint)">No logs received</div>
+        <div class="stat-delta" style="color:var(--text-faint)">Stored security logs</div>
       </div>
       <div class="panel stat-card">
-        <div class="stat-icon-row"><div class="stat-label">Threats detected</div></div>
+        <div class="stat-icon-row"><div class="stat-label">Incidents detected</div></div>
         <div class="stat-value" id="statThreats">—</div>
         <div class="stat-delta" style="color:var(--text-faint)">All incident records</div>
       </div>
       <div class="panel stat-card">
         <div class="stat-icon-row"><div class="stat-label">Active incidents</div></div>
         <div class="stat-value" id="statOpen" style="color:var(--high)">—</div>
-        <div class="stat-delta" style="color:var(--text-faint)">Awaiting resolution</div>
+        <div class="stat-delta" id="highActive" style="color:var(--text-faint)">Awaiting resolution</div>
       </div>
       <div class="panel stat-card">
-        <div class="stat-icon-row"><div class="stat-label">Threats contained</div></div>
+        <div class="stat-icon-row"><div class="stat-label">Active IP blocks</div></div>
         <div class="stat-value" id="statContained">—</div>
-        <div class="stat-delta" style="color:var(--text-faint)">No confirmed containment</div>
+        <div class="stat-delta" id="pendingBlocks" style="color:var(--text-faint)">Awaiting data</div>
       </div>
     </div>
 
     <div class="grid charts-row" style="margin-bottom:16px;">
       <div class="panel">
-        <div class="panel-title">Incidents over time</div>
-        <canvas id="timelineChart" height="115"></canvas>
+        <div class="panel-title">Security activity · last 14 days</div>
+        <div class="dashboard-chart" id="timelineChartWrap"><canvas id="timelineChart"></canvas></div>
+        <p class="small-note" id="timelineNote">Loading activity…</p>
       </div>
       <div class="panel">
         <div class="panel-title">Severity breakdown</div>
-        <canvas id="severityChart" height="115"></canvas>
+        <div class="dashboard-chart dashboard-chart--severity" id="severityChartWrap"><canvas id="severityChart"></canvas></div>
+        <p class="small-note" id="severityNote">Loading severity counts…</p>
+        <p class="small-note" id="typeSummary"></p>
       </div>
     </div>
 
@@ -129,108 +145,6 @@
 </div>
 
 <script src="js/common.js"></script>
-<script>
-  const analystId = sessionStorage.getItem('threatpulse_analyst') || 'j.alvarez';
-  const displayName = localStorage.getItem('threatpulse_display_name') || analystId;
-  document.getElementById('analystNameLabel').textContent = displayName;
-  document.getElementById('avatarInitial').textContent = displayName.charAt(0).toUpperCase();
-
-  const incidents = getIncidents();
-  document.getElementById('connectionSummary').textContent = getWebsites().length + ' registered · 0 active connections';
-  document.getElementById('statThreats').textContent = incidents.length;
-  document.getElementById('statOpen').textContent = incidents.filter(activeIncident).length;
-
-  const recentList = document.getElementById('recentList');
-  incidents.slice().sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 6).forEach(inc => {
-    const row = document.createElement('tr');
-    const name = row.insertCell();
-    const link = document.createElement('a');
-    link.href = 'incident-details.html?id=' + encodeURIComponent(inc.id);
-    link.textContent = typeLabel(inc.type);
-    name.appendChild(link);
-    row.insertCell().textContent = inc.ip;
-    row.insertCell().innerHTML = severityBadge(inc.severity);
-    row.insertCell().innerHTML = statusBadge(inc.status);
-    row.insertCell().textContent = relTime(inc.timestamp);
-    recentList.appendChild(row);
-  });
-  if (!incidents.length) recentList.innerHTML = '<tr><td colspan="5">No incidents to display.</td></tr>';
-
-  // Chart.js global styling to match theme
-  if (typeof Chart !== "undefined") {
-  const themeColors = getComputedStyle(document.documentElement);
-  function chartColor(name) {
-    return themeColors.getPropertyValue(name).trim();
-  }
-  Chart.defaults.animation = false;
-  Chart.defaults.color = chartColor('--text-dim');
-  Chart.defaults.font.family = "Segoe UI, Arial, sans-serif";
-  Chart.defaults.font.size = 14;
-  Chart.defaults.borderColor = chartColor('--border-soft');
-
-  // Timeline chart — events per day, last 14 days
-  const days = [];
-  const dayCounts = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86400000);
-    const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    days.push(label);
-    const count = incidents.filter(inc => {
-      const t = new Date(inc.timestamp);
-      return t.toDateString() === d.toDateString();
-    }).length;
-    dayCounts.push(count);
-  }
-  new Chart(document.getElementById('timelineChart'), {
-    type: 'line',
-    data: {
-      labels: days,
-      datasets: [{
-        data: dayCounts,
-        borderColor: chartColor('--accent'),
-        backgroundColor: chartColor('--accent-bg'),
-        fill: true,
-        tension: 0,
-        pointRadius: 2,
-        borderWidth: 2,
-      }]
-    },
-    options: {
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { display: false } },
-        y: { grid: { color: chartColor('--border-soft') }, beginAtZero: true, ticks: { precision: 0 } }
-      }
-    }
-  });
-
-  // Severity donut
-  const sevCounts = SEVERITY_ORDER.map(s => incidents.filter(i => i.severity === s).length);
-  new Chart(document.getElementById('severityChart'), {
-    type: 'doughnut',
-    data: {
-      labels: SEVERITY_ORDER.map(s => SEVERITY_META[s].label),
-      datasets: [{
-        data: sevCounts,
-        backgroundColor: ['--critical', '--high', '--medium', '--low'].map(chartColor),
-        borderColor: chartColor('--panel'),
-        borderWidth: 2,
-      }]
-    },
-    options: {
-      cutout: '68%',
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 14, font: { size: 13 } } } }
-    }
-  });
-
-  } else {
-    document.querySelectorAll('canvas').forEach(canvas => {
-      const message = document.createElement('p');
-      message.textContent = 'Chart library unavailable. Check your internet connection.';
-      canvas.replaceWith(message);
-    });
-  }
-  document.getElementById('logoutLink').addEventListener('click', () => sessionStorage.removeItem('threatpulse_analyst'));
-</script>
+<script src="js/dashboard.js"></script>
 </body>
 </html>

@@ -1,80 +1,90 @@
 fillAnalyst();
-let editingId = null;
 const editor = document.getElementById('blockEditor');
 const form = document.getElementById('blockForm');
 const websiteInput = document.getElementById('blockWebsite');
 const ipInput = document.getElementById('blockIp');
 const reasonInput = document.getElementById('blockReason');
 const durationInput = document.getElementById('blockDuration');
+const submitButton = form.querySelector('button[type="submit"]');
+const addButton = document.getElementById('addBlock');
+const refreshButton = document.getElementById('refreshBlocks');
 
-function openEditor(block) {
-  const websites = getWebsites();
-  if (!websites.length) {
-    showMessage('blockMessage', 'Register a website before adding a block entry.', true); return;
-  }
-  editingId = block ? block.id : null;
-  document.getElementById('blockTitle').textContent = block ? 'Edit block' : 'Add block';
-  websiteInput.replaceChildren();
-  websites.forEach(website => websiteInput.add(new Option(website.name, website.id)));
-  websiteInput.value = block ? block.websiteId : websites[0].id;
-  ipInput.value = block ? block.ip : '';
-  reasonInput.value = block ? block.reason : '';
-  durationInput.value = block ? block.duration : getPolicy().blockMinutes;
-  editor.hidden = false;
-  showMessage('blockError', '');
-  ipInput.focus();
+async function openEditor() {
+  addButton.disabled = true;
+  try {
+    const [sites, policy] = await Promise.all([
+      tpRequest('api/websites').then(r => r.json()),
+      tpRequest('api/settings').then(r => r.json())
+    ]);
+    if (!sites.length) throw new Error('Register a website before requesting a block.');
+    form.reset();
+    websiteInput.replaceChildren();
+    sites.forEach(site => websiteInput.add(new Option(site.website_name, site.website_id)));
+    durationInput.value = policy.blockMinutes;
+    editor.hidden = false;
+    showMessage('blockError', '');
+    ipInput.focus();
+  } catch (error) { showMessage('blockMessage', error.message, true); }
+  finally { addButton.disabled = false; }
 }
-function closeEditor() { editor.hidden = true; editingId = null; form.reset(); }
-function renderBlocks() {
-  const blocks = getBlocks();
+function closeEditor() { editor.hidden = true; form.reset(); }
+async function cancelRequest(block, button) {
+  if (!confirm('Cancel the pending request for ' + block.ip_address + '?')) return;
+  button.disabled = true;
+  try {
+    const result = await tpRequest('api/blocks', {method: 'POST', body: new URLSearchParams({
+      action: 'cancel', block_id: block.block_id
+    })});
+    showMessage('blockMessage', await result.text());
+    await renderBlocks();
+  } catch (error) { showMessage('blockMessage', error.message, true); button.disabled = false; }
+}
+async function renderBlocks() {
+  refreshButton.disabled = true;
   const body = document.getElementById('blockRows');
   body.replaceChildren();
-  if (!blocks.length) body.innerHTML = '<tr><td colspan="6">No block entries yet.</td></tr>';
-  blocks.forEach(block => {
-    const row = body.insertRow();
-    row.insertCell().textContent = websiteName(block.websiteId);
-    row.insertCell().textContent = block.ip;
-    row.insertCell().textContent = block.reason;
-    row.insertCell().textContent = fmtTime(block.expiresAt);
-    row.insertCell().textContent = Date.parse(block.expiresAt) > Date.now() ? 'Requested' : 'Expired';
-    const actions = row.insertCell();
-    actions.className = 'table-actions';
-    const edit = document.createElement('button');
-    edit.className = 'btn btn-ghost btn-sm'; edit.textContent = 'Edit';
-    edit.onclick = () => openEditor(block);
-    const remove = document.createElement('button');
-    remove.className = 'btn btn-danger btn-sm'; remove.textContent = 'Remove';
-    remove.onclick = () => {
-      if (!confirm('Remove block entry for ' + block.ip + '?')) return;
-      saveBlocks(getBlocks().filter(item => item.id !== block.id));
-      closeEditor(); renderBlocks();
-      showMessage('blockMessage', 'Block entry removed.');
-    };
-    actions.append(edit, remove);
-  });
+  try {
+    const blocks = await tpRequest('api/blocks').then(r => r.json());
+    if (!blocks.length) {
+      const cell = body.insertRow().insertCell(); cell.colSpan = 7; cell.textContent = 'No block requests yet.';
+    }
+    blocks.forEach(block => {
+      const row = body.insertRow();
+      const status = String(block.status || 'unknown');
+      const label = status.charAt(0).toUpperCase() + status.slice(1);
+      for (const value of [block.website_name, block.ip_address, block.reason,
+        block.duration_minutes + ' min', block.expires_at ? fmtTime(block.expires_at) : '—', label]) {
+        row.insertCell().textContent = value;
+      }
+      const actions = row.insertCell(); actions.className = 'table-actions';
+      if (status === 'pending' && !block.blocked_at && !block.expires_at) {
+        const button = document.createElement('button');
+        button.className = 'btn btn-ghost btn-sm'; button.textContent = 'Cancel request';
+        button.onclick = () => cancelRequest(block, button); actions.append(button);
+      } else { actions.textContent = '—'; }
+    });
+  } catch (error) {
+    const cell = body.insertRow().insertCell(); cell.colSpan = 7; cell.textContent = 'Unable to load requests.';
+    showMessage('blockMessage', error.message, true);
+  } finally { refreshButton.disabled = false; }
 }
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
   event.preventDefault();
-  const websiteId = websiteInput.value;
-  const ip = ipInput.value.trim();
-  const reason = reasonInput.value.trim();
   const duration = Number(durationInput.value);
-  if (!getWebsites().some(site => site.id === websiteId) || !validIPv4(ip) || !reason || !Number.isInteger(duration) || duration < 1 || duration > 1440) {
-    showMessage('blockError', 'Enter a valid IPv4 address, website, reason and duration (1–1440 minutes).', true); return;
+  if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
+    showMessage('blockError', 'Duration must be 1–1440 minutes.', true); return;
   }
-  const blocks = getBlocks();
-  if (blocks.some(block => block.websiteId === websiteId && block.ip === ip && block.id !== editingId)) {
-    showMessage('blockError', 'An entry already exists for this website and IP. Edit or remove it first.', true); return;
-  }
-  const previous = blocks.find(block => block.id === editingId);
-  const entry = { id: editingId || newRecordId(), websiteId, ip, reason, duration,
-    createdAt: previous ? previous.createdAt : new Date().toISOString(),
-    expiresAt: new Date(Date.now() + duration * 60000).toISOString() };
-  if (previous) blocks[blocks.indexOf(previous)] = entry; else blocks.push(entry);
-  saveBlocks(blocks);
-  closeEditor(); renderBlocks();
-  showMessage('blockMessage', 'Block request saved.');
+  submitButton.disabled = true;
+  try {
+    const response = await tpRequest('api/blocks', {method: 'POST', body: new URLSearchParams({
+      action: 'request', website_id: websiteInput.value, ip_address: ipInput.value.trim(),
+      reason: reasonInput.value.trim(), duration_minutes: String(duration)
+    })});
+    closeEditor(); showMessage('blockMessage', await response.text()); await renderBlocks();
+  } catch (error) { showMessage('blockError', error.message, true); }
+  finally { submitButton.disabled = false; }
 });
-document.getElementById('addBlock').onclick = () => openEditor(null);
+addButton.onclick = openEditor;
 document.getElementById('cancelBlock').onclick = closeEditor;
+refreshButton.onclick = () => { showMessage('blockMessage', ''); renderBlocks(); };
 renderBlocks();

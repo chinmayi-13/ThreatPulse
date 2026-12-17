@@ -1,5 +1,7 @@
 import java.io.IOException;
 import java.sql.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 
@@ -26,23 +28,33 @@ public class DetectionServlet extends HttpServlet {
             return;
         }
 
+        DetectionResult result = runDetection(websiteId);
+        response.setStatus(result.status());
+        response.getWriter().print(result.message());
+    }
+
+    // Shared by the authenticated servlet and the internal scheduler.
+    static DetectionResult runDetection(int websiteId) {
         try (Connection con = DBConnection.getConnection()) {
             con.setAutoCommit(false);
             try {
-                int threshold, window;
+                int threshold, window, blockDuration;
+                boolean autoBlock;
                 // Lock the singleton settings row to serialize detection runs.
                 try (PreparedStatement ps = con.prepareStatement(
-                        "SELECT max_login_attempts, detection_window FROM settings "
+                        "SELECT max_login_attempts, detection_window, block_duration, auto_block FROM settings "
                         + "WHERE settings_id = 1 FOR UPDATE"); ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) throw new SQLException("Detection settings missing");
                     threshold = rs.getInt(1);
                     window = rs.getInt(2);
+                    blockDuration = rs.getInt(3);
+                    autoBlock = rs.getBoolean(4);
                 }
                 RuleEngine loginEngine = new RuleEngine(threshold, window);
                 RuleEngine floodEngine = new RuleEngine(RuleEngine.FLOOD_THRESHOLD,
                     RuleEngine.FLOOD_WINDOW_SECONDS);
                 int scanned = 0, failedLogins = 0, created = 0, existing = 0;
-                int bruteMatches = 0, floodMatches = 0, payloadMatches = 0;
+                int bruteMatches = 0, floodMatches = 0, payloadMatches = 0, queued = 0;
                 String query = "SELECT log_id, website_id, source_ip, username, endpoint, "
                     + "log_time, status_code, request_data FROM security_logs "
                     + "WHERE website_id IS NOT NULL AND log_time IS NOT NULL "
@@ -65,8 +77,11 @@ public class DetectionServlet extends HttpServlet {
                                 RuleEngine.Match match = loginEngine.accept(attempt);
                                 if (match != null) {
                                     bruteMatches++;
-                                    if (saveIncident(con, match, threshold, window)) created++;
-                                    else existing++;
+                                    if (saveIncident(con, match, threshold, window)) {
+                                        created++;
+                                        if (ResponseQueue.request(con, autoBlock, blockDuration, match,
+                                                threshold, "brute_force", RiskScoring.bruteForce().score())) queued++;
+                                    } else existing++;
                                 }
                             }
 
@@ -81,8 +96,11 @@ public class DetectionServlet extends HttpServlet {
                                     + RuleEngine.FLOOD_WINDOW_SECONDS + " seconds. Evidence time: "
                                     + flood.firstInWindow().time() + " to " + attempt.time()
                                     + ". Review required.";
-                                if (saveNewIncident(con, attempt, "dos_flood", RiskScoring.flooding(), description, explanation)) created++;
-                                else existing++;
+                                if (saveNewIncident(con, attempt, "dos_flood", RiskScoring.flooding(), description, explanation)) {
+                                    created++;
+                                    if (ResponseQueue.request(con, autoBlock, blockDuration, flood,
+                                            RuleEngine.FLOOD_THRESHOLD, "dos_flood", RiskScoring.flooding().score())) queued++;
+                                } else existing++;
                             }
 
                             String indicators = RuleEngine.payloadIndicators(endpoint, rs.getString("request_data"));
@@ -98,24 +116,23 @@ public class DetectionServlet extends HttpServlet {
                     }
                 }
                 con.commit();
-                response.getWriter().print("Detection complete. Logs checked: " + scanned
+                return new DetectionResult(200, "Detection complete. Logs checked: " + scanned
                     + ". Failed login logs checked: " + failedLogins
                     + ". New incidents: " + created + ". Already recorded: " + existing
                     + ". Matches — Brute-force: " + bruteMatches + ", Flooding: " + floodMatches
                     + ", Suspicious payload: " + payloadMatches
-                    + ". Login rule: " + threshold + " attempts within " + window + " seconds.");
+                    + ". Login rule: " + threshold + " attempts within " + window + " seconds. Pending block requests created: " + queued + ".");
             } catch (SQLException | RuntimeException e) {
                 con.rollback();
                 throw e;
             }
         } catch (SQLException | RuntimeException e) {
-            log("Rule detection failed", e);
-            response.setStatus(500);
-            response.getWriter().print("Detection failed. Check server logs.");
+            Logger.getLogger(DetectionServlet.class.getName()).log(Level.WARNING, "Rule detection failed", e);
+            return new DetectionResult(500, "Detection failed. Check server logs.");
         }
     }
 
-    private boolean saveIncident(Connection con, RuleEngine.Match match, int threshold, int window)
+    private static boolean saveIncident(Connection con, RuleEngine.Match match, int threshold, int window)
             throws SQLException {
         RuleEngine.Attempt trigger = match.trigger();
         String description = "Suspected brute-force login. First burst log ID: " + match.burstStart().logId();
@@ -152,7 +169,7 @@ public class DetectionServlet extends HttpServlet {
         return true;
     }
     // Keep existing brute-force incident keys unchanged. New rules use stable evidence keys.
-    private boolean saveNewIncident(Connection con, RuleEngine.Attempt trigger, String type,
+    private static boolean saveNewIncident(Connection con, RuleEngine.Attempt trigger, String type,
             RiskScoring.Result risk, String description, String explanation) throws SQLException {
         String check = "SELECT incident_id FROM incidents WHERE website_id = ? AND source_ip = ? "
             + "AND threat_type = ? AND description = ? LIMIT 1 FOR UPDATE";

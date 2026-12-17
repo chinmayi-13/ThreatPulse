@@ -7,6 +7,8 @@ import java.sql.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 
@@ -40,6 +42,12 @@ public class MLDetectionServlet extends HttpServlet {
             reply(res, 400, "Invalid website."); return;
         }
 
+        DetectionResult result = runDetection(website);
+        reply(res, result.status(), result.message());
+    }
+
+    // Shared by manual and scheduled detection.
+    static DetectionResult runDetection(int website) {
         // Take a bounded snapshot of all completed minute windows, not the latest N rows.
         // MySQL TIMESTAMP -> Unix seconds avoids guessing the server timezone.
         String sql = "SELECT website_id, source_ip, endpoint, status_code, "
@@ -54,7 +62,7 @@ public class MLDetectionServlet extends HttpServlet {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     if (++count > MAX_LOGS) {
-                        reply(res, 413, "ML limit is 5000 logs. Select a website with fewer logs."); return;
+                        return new DetectionResult(413, "ML limit is 5000 logs. Select a website with fewer logs.");
                     }
                     int id = rs.getInt("website_id");
                     String endpoint = rs.getString("endpoint");
@@ -62,13 +70,13 @@ public class MLDetectionServlet extends HttpServlet {
                     int status = rs.getInt("status_code");
                     if (id <= 0 || ip == null || ip.isBlank() || endpoint == null || endpoint.isBlank()
                             || status < 100 || status > 599) {
-                        reply(res, 422, "ML requires valid IP, endpoint and HTTP status in every selected log."); return;
+                        return new DetectionResult(422, "ML requires valid IP, endpoint and HTTP status in every selected log.");
                     }
                     websites.add(id);
                     // Do not send query strings, request bodies, usernames or credentials.
                     endpoint = endpoint.split("\\?", 2)[0];
                     if (endpoint.isBlank()) {
-                        reply(res, 422, "ML requires a nonempty endpoint path."); return;
+                        return new DetectionResult(422, "ML requires a nonempty endpoint path.");
                     }
                     if (count > 1) body.append(',');
                     body.append("{\"website_id\":").append(id)
@@ -80,9 +88,9 @@ public class MLDetectionServlet extends HttpServlet {
                 }
             }
         } catch (SQLException e) {
-            log("ML log selection failed", e); reply(res, 500, "ML could not read stored logs."); return;
+            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML log selection failed", e); return new DetectionResult(500, "ML could not read stored logs.");
         }
-        if (count == 0) { reply(res, 200, "ML: no logs in completed minute windows."); return; }
+        if (count == 0) { return new DetectionResult(200, "ML: no logs in completed minute windows."); }
         body.append("]}");
         List<Window> windows;
         try {
@@ -93,14 +101,14 @@ public class MLDetectionServlet extends HttpServlet {
             HttpResponse<String> result = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
             if (result.statusCode() != 200 || !result.headers().firstValue("Content-Type")
                     .orElse("").startsWith("text/tab-separated-values")) {
-                reply(res, 502, "ML service rejected the logs or is an older version. Check Flask terminal."); return;
+                return new DetectionResult(502, "ML service rejected the logs or is an older version. Check Flask terminal.");
             }
             windows = parseWindows(result.body(), websites, count);
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt(); reply(res, 503, "ML analysis interrupted."); return;
+            Thread.currentThread().interrupt(); return new DetectionResult(503, "ML analysis interrupted.");
         } catch (IOException | RuntimeException e) {
-            log("ML service unavailable or invalid response", e);
-            reply(res, 503, "ML service unavailable or invalid response. Start the updated Flask service."); return;
+            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML service unavailable or invalid response", e);
+            return new DetectionResult(503, "ML service unavailable or invalid response. Start the updated Flask service.");
         }
         int anomalies = 0, created = 0, existing = 0, skipped = 0;
         try (Connection con = DBConnection.getConnection()) {
@@ -123,9 +131,9 @@ public class MLDetectionServlet extends HttpServlet {
                 con.rollback(); throw e;
             }
         } catch (SQLException | RuntimeException e) {
-            log("ML incident storage failed", e); reply(res, 500, "ML could not save incidents."); return;
+            Logger.getLogger(MLDetectionServlet.class.getName()).log(Level.WARNING, "ML incident storage failed", e); return new DetectionResult(500, "ML could not save incidents.");
         }
-        reply(res, 200, "ML: " + count + " logs, " + windows.size() + " windows, " + anomalies
+        return new DetectionResult(200, "ML: " + count + " logs, " + windows.size() + " windows, " + anomalies
             + " anomalies. New incidents: " + created + ". Already recorded: " + existing
             + ". Low-volume anomalous windows skipped: " + skipped
             + " (minimum " + MIN_WINDOW_REQUESTS + " requests). Synthetic baseline; review required.");
@@ -161,7 +169,7 @@ public class MLDetectionServlet extends HttpServlet {
         return windows;
     }
 
-    private boolean save(Connection con, Window w) throws SQLException {
+    private static boolean save(Connection con, Window w) throws SQLException {
         String description = "Behavioral anomaly. UTC window: " + w.minute();
         try (PreparedStatement ps = con.prepareStatement("SELECT incident_id FROM incidents WHERE website_id = ? "
                 + "AND source_ip = ? AND threat_type = 'anomaly' AND description = ? LIMIT 1 FOR UPDATE")) {
