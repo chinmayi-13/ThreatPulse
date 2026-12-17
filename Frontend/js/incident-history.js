@@ -33,6 +33,7 @@
       const sev = cell('');
       if (['critical','high','medium','low'].includes(i.severity)) sev.innerHTML = severityBadge(i.severity);
       else sev.textContent = i.severity || '—';
+      cell(i.risk_score == null ? '—' : `${i.risk_score}/100`);
       cell(i.source_ip, 'mono'); cell(i.username);
       cell('').innerHTML = statusBadge(i.status);
       const a = document.createElement('a');

@@ -1,5 +1,7 @@
 import java.io.IOException;
 import java.sql.*;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -113,13 +115,14 @@ public class IncidentServlet extends HttpServlet {
             out.append(',').append(quote(column)).append(':').append(quote(rs.getString(column)));
         }
         out.append(",\"detected_at\":").append(quote(time(rs, "detected_at")));
+        out.append(",\"risk_score\":").append(rs.getBigDecimal("risk_score"));
         if (detail) {
             for (String column : new String[]{"description", "explanation", "notes"}) {
                 out.append(',').append(quote(column)).append(':').append(quote(rs.getString(column)));
             }
             out.append(",\"resolved_at\":").append(quote(time(rs, "resolved_at")));
-            out.append(",\"risk_score\":").append(rs.getBigDecimal("risk_score"));
             out.append(",\"evidence\":").append(evidenceJson(con, rs));
+            out.append(",\"window_evidence\":").append(windowEvidenceJson(con, rs));
         }
         return out.append('}').toString();
     }
@@ -143,6 +146,42 @@ public class IncidentServlet extends HttpServlet {
                     + ",\"endpoint\":" + quote(rs.getString("endpoint")) + ",\"status_code\":"
                     + (rs.getObject("status_code") == null ? "null" : rs.getInt("status_code")) + "}";
             }
+        }
+    }
+
+    // Reconstruct the ML window from current stored logs, not an immutable evidence snapshot.
+    private String windowEvidenceJson(Connection con, ResultSet incident) throws SQLException {
+        if (!"anomaly".equals(incident.getString("threat_type"))) return "[]";
+        String prefix = "Behavioral anomaly. UTC window: ";
+        String description = incident.getString("description");
+        if (description == null || !description.startsWith(prefix)) return "[]";
+        Instant start;
+        try { start = Instant.parse(description.substring(prefix.length())); }
+        catch (DateTimeParseException e) { return "[]"; }
+        if (incident.getObject("website_id") == null) return "[]";
+        String sql = "SELECT log_id, log_time, source_ip, username, endpoint, status_code "
+            + "FROM security_logs WHERE website_id = ? AND source_ip = ? "
+            + "AND log_time >= FROM_UNIXTIME(?) AND log_time < FROM_UNIXTIME(?) "
+            + "ORDER BY log_time, log_id LIMIT 100";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, incident.getInt("website_id"));
+            ps.setString(2, incident.getString("source_ip"));
+            ps.setLong(3, start.getEpochSecond());
+            ps.setLong(4, start.getEpochSecond() + 60);
+            StringBuilder json = new StringBuilder("[");
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (json.length() > 1) json.append(',');
+                    json.append("{\"log_id\":").append(rs.getInt("log_id"))
+                        .append(",\"log_time\":").append(quote(time(rs, "log_time")))
+                        .append(",\"source_ip\":").append(quote(rs.getString("source_ip")))
+                        .append(",\"username\":").append(quote(rs.getString("username")))
+                        .append(",\"endpoint\":").append(quote(rs.getString("endpoint")))
+                        .append(",\"status_code\":").append(rs.getObject("status_code") == null ? "null" : rs.getInt("status_code"))
+                        .append('}');
+                }
+            }
+            return json.append(']').toString();
         }
     }
 

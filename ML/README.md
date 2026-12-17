@@ -25,3 +25,39 @@ normalization, site-specific baseline calibration and independent evaluation.
 
 This standalone stage does not modify Java, MySQL, the frontend or any
 blocking behavior. Flask and Java integration will be a separate stage.
+
+## Local Flask service
+
+Install the updated requirements and run `python ML/app.py` from the root.
+The development server listens only at `http://127.0.0.1:5001`.
+`GET /health` checks readiness. `POST /analyze` accepts a JSON object with a
+`logs` array (up to 5000 entries), with integer website ID and status, IP,
+endpoint and timezone-aware ISO timestamp as defined above. Send only endpoint
+paths, not query strings or credentials. The response includes all scored
+windows, counts and an explicit synthetic baseline label. No database writes
+or blocking occur. Run `python -m unittest discover -s ML -v` for all tests.
+Do not expose the development server publicly. A deployed integration needs
+service authentication and production server configuration. Java integration
+and complete, non-overlapping window selection are still pending.
+
+## Java integration (local prototype)
+
+Restart Flask after applying the integration patch and redeploy Tomcat. Admin
+Live Logs > Run detection runs the existing rules first, then the ML API.
+The local Flask service uses JSON input and supports a fixed-column TSV
+response when Java requests it. The JSON response remains the default.
+The servlet analyzes all selected stored logs in completed UTC minute windows,
+up to 5000 records; it refuses larger selections instead of silently splitting
+windows. Import the sample `SampleData/threatpulse_ml_test_logs.csv` once for
+controlled normal and anomalous windows. It uses reserved test IPs and sends
+no traffic to websites. Choose the website used for the upload. The normal
+example is 192.0.2.90 and the unusual example is 192.0.2.91 (25 requests, 80%
+errors). Existing data can produce additional anomalies. Repeating detection
+without importing more data should not create duplicate ML incidents for the
+same website/IP/window. Earlier findings are retained, even if late logs
+change the window. A medium severity is provisional, risk_score stays NULL,
+and no ML finding triggers blocking. The explanation contains window-level
+features and score, not a claim of feature attribution or a single evidence
+request. Full-window evidence links, real baseline, larger data processing,
+late-arrival handling and service authentication are later work. Rules remain
+available when Flask is stopped. No schema changes are needed.

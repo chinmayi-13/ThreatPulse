@@ -81,7 +81,7 @@ public class DetectionServlet extends HttpServlet {
                                     + RuleEngine.FLOOD_WINDOW_SECONDS + " seconds. Evidence time: "
                                     + flood.firstInWindow().time() + " to " + attempt.time()
                                     + ". Review required.";
-                                if (saveNewIncident(con, attempt, "dos_flood", "high", description, explanation)) created++;
+                                if (saveNewIncident(con, attempt, "dos_flood", RiskScoring.flooding(), description, explanation)) created++;
                                 else existing++;
                             }
 
@@ -91,7 +91,7 @@ public class DetectionServlet extends HttpServlet {
                                 String description = "Suspicious payload. Evidence log ID: " + attempt.logId();
                                 String explanation = "Possible " + indicators + " pattern in endpoint or request data. "
                                     + "Evidence time: " + attempt.time() + ". Pattern match only; review required.";
-                                if (saveNewIncident(con, attempt, "payload", "medium", description, explanation)) created++;
+                                if (saveNewIncident(con, attempt, "payload", RiskScoring.payload("SQLi and XSS".equals(indicators)), description, explanation)) created++;
                                 else existing++;
                             }
                         }
@@ -134,23 +134,26 @@ public class DetectionServlet extends HttpServlet {
             + " attempts within " + window + " seconds. Evidence time: "
             + match.firstInWindow().time() + " to " + trigger.time()
             + ". Threshold reached at log ID " + trigger.logId() + ". Review required.";
+        RiskScoring.Result risk = RiskScoring.bruteForce();
         String insert = "INSERT INTO incidents (website_id, threat_type, source_ip, username, "
-            + "endpoint, severity, description, explanation, status) "
-            + "VALUES (?, 'brute_force', ?, ?, ?, 'high', ?, ?, 'open')";
+            + "endpoint, severity, description, explanation, risk_score, status) "
+            + "VALUES (?, 'brute_force', ?, ?, ?, ?, ?, ?, ?, 'open')";
         try (PreparedStatement ps = con.prepareStatement(insert)) {
             ps.setInt(1, trigger.websiteId());
             ps.setString(2, trigger.ip());
             ps.setString(3, trigger.username());
             ps.setString(4, trigger.endpoint());
-            ps.setString(5, description);
-            ps.setString(6, explanation);
+            ps.setString(5, risk.severity());
+            ps.setString(6, description);
+            ps.setString(7, explanation + " " + risk.explanation());
+            ps.setInt(8, risk.score());
             ps.executeUpdate();
         }
         return true;
     }
     // Keep existing brute-force incident keys unchanged. New rules use stable evidence keys.
     private boolean saveNewIncident(Connection con, RuleEngine.Attempt trigger, String type,
-            String severity, String description, String explanation) throws SQLException {
+            RiskScoring.Result risk, String description, String explanation) throws SQLException {
         String check = "SELECT incident_id FROM incidents WHERE website_id = ? AND source_ip = ? "
             + "AND threat_type = ? AND description = ? LIMIT 1 FOR UPDATE";
         try (PreparedStatement ps = con.prepareStatement(check)) {
@@ -163,16 +166,17 @@ public class DetectionServlet extends HttpServlet {
             }
         }
         String insert = "INSERT INTO incidents (website_id, threat_type, source_ip, username, "
-            + "endpoint, severity, description, explanation, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open')";
+            + "endpoint, severity, description, explanation, risk_score, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')";
         try (PreparedStatement ps = con.prepareStatement(insert)) {
             ps.setInt(1, trigger.websiteId());
             ps.setString(2, type);
             ps.setString(3, trigger.ip());
             ps.setString(4, trigger.username());
             ps.setString(5, trigger.endpoint());
-            ps.setString(6, severity);
+            ps.setString(6, risk.severity());
             ps.setString(7, description);
-            ps.setString(8, explanation);
+            ps.setString(8, explanation + " " + risk.explanation());
+            ps.setInt(9, risk.score());
             ps.executeUpdate();
         }
         return true;

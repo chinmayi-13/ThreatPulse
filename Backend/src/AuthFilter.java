@@ -45,6 +45,12 @@ public class AuthFilter implements Filter {
             return;
         }
 
+        // Machine-to-machine ingestion authenticates with its own website API key.
+        if (path.equals("/api/logs/ingest") && method.equals("POST")) {
+            chain.doFilter(req, res);
+            return;
+        }
+
         HttpSession session = request.getSession(false);
         if (session == null || session.getAttribute("userId") == null) {
             if (path.startsWith("/api/")) {

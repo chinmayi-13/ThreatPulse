@@ -16,12 +16,22 @@
     el('kvStatus').innerHTML = statusBadge(incident.status);
     text('kvIp', incident.source_ip); text('kvUser', incident.username); text('kvEndpoint', incident.endpoint);
     text('kvTime', date(incident.detected_at)); text('kvResolved', date(incident.resolved_at));
-    text('kvScore', incident.risk_score ?? 'Not calculated');
+    text('kvScore', incident.risk_score == null ? 'Not calculated' : `${incident.risk_score}/100`);
     text('kvDetail', incident.description); text('aiExplain', incident.explanation);
     const log = incident.evidence;
-    text('logExcerpt', log ? `Evidence log #${log.log_id}\nTime: ${date(log.log_time)}\nSource IP: ${log.source_ip}\nAccount: ${log.username ?? '—'}\nEndpoint: ${log.endpoint ?? '—'}\nHTTP status: ${log.status_code ?? '—'}` : 'No directly linked evidence log available.');
+    const formatLog = item => `Log #${item.log_id}\nTime: ${date(item.log_time)}\nSource IP: ${item.source_ip}\nAccount: ${item.username ?? '—'}\nEndpoint: ${item.endpoint ?? '—'}\nHTTP status: ${item.status_code ?? '—'}`;
+    const matching = incident.window_evidence || [];
+    text('logExcerpt', log ? formatLog(log) : matching.length
+      ? `Matching stored logs in the detected minute (up to 100; not an original evidence snapshot):\n\n${matching.map(formatLog).join('\n\n')}`
+      : 'No matching stored evidence log available.');
+    const actions = {
+      brute_force: ['Review repeated failed logins and verify the affected account.', 'Check for successful logins following the failed attempts.', 'Consider temporary rate limiting or blocking after verification.'],
+      dos_flood: ['Review request volume and affected endpoints.', 'Check service availability and legitimate traffic.', 'Consider temporary rate limiting after verification.'],
+      payload: ['Review the recorded request and application response.', 'Verify input validation and parameterized queries or output encoding as applicable.', 'Check for evidence of successful exploitation before escalating.'],
+      anomaly: ['Review the recorded minute of activity and compare with normal website behavior.', 'Check whether the error rate or request pattern has a legitimate explanation.', 'Correlate with rule-based findings; an anomaly alone does not justify blocking.']
+    };
     el('actionList').replaceChildren();
-    for (const action of RECOMMENDED_ACTIONS[incident.threat_type] || ['Review the recorded evidence.']) {
+    for (const action of actions[incident.threat_type] || ['Review the recorded evidence.']) {
       const li = document.createElement('li'); li.textContent = action; el('actionList').append(li);
     }
     if (loadNotes) el('caseNotes').value = incident.notes || '';
